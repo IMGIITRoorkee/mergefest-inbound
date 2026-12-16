@@ -1,0 +1,47 @@
+# Settings for the dev tools. Dependencies are in requirements.txt and requirements-dev.txt.
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "Inbound.settings"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["mainapp/migrations"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Django has to be set up before the websocket routes are imported.
+"Inbound/asgi.py" = ["E402"]
+# Re-exports the models for `from mainapp.models import X`.
+"mainapp/models/__init__.py" = ["F401"]
+# Everything below is a problem the code already had. Each one is (or will be) an open issue:
+# fix the file, delete its line here, and `ruff check .` must still pass.
+"mainapp/admin.py" = ["F401", "F403", "F405"]
+"mainapp/consumers.py" = ["F401"]
+"mainapp/models/candidate.py" = ["F401"]
+"mainapp/models/round_info.py" = ["E711"]
+"mainapp/models/sectional_marks.py" = ["E711"]
+"mainapp/models/user.py" = ["F401"]
+"mainapp/serializers/__init__.py" = ["F403"]
+"mainapp/serializers/candidate.py" = ["F401"]
+"mainapp/serializers/round_info.py" = ["F401"]
+"mainapp/serializers/sectional_marks.py" = ["F401"]
+"mainapp/serializers/user.py" = ["F401"]
+"mainapp/urls.py" = ["F403", "F405"]
+"mainapp/views/__init__.py" = ["F403"]
+"mainapp/views/candidate.py" = ["F401"]
+"mainapp/views/chats.py" = ["F401"]
+"mainapp/views/infotoconvey.py" = ["F811"]
+"mainapp/views/login.py" = ["E722", "F401", "F841"]
+"mainapp/views/question.py" = ["F401"]
+"mainapp/views/question_status.py" = ["E711", "F401", "F821"]
+"mainapp/views/round.py" = ["F821"]
+"mainapp/views/round_info.py" = ["E712", "E722", "F401", "F821"]
+"mainapp/views/season.py" = ["F821"]
+"mainapp/views/section.py" = ["F401"]
+"mainapp/views/sectional_marks.py" = ["F401", "F821"]
+"mainapp/views/user.py" = ["F401"]

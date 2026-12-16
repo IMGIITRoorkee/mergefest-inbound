@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Django (local database, collected static files)
+backend/db.sqlite3
+backend/static_backend/
+backend/media/
+
+# Node
+node_modules/
+frontend/build/
+coverage/
+npm-debug.log*
+
+# Secrets and logs. Real values never go in the repo: see backend/.env.example.
+.env
+.env.local
+.env.*.local
+*.log
+dump.rdb
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

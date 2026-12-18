@@ -1,0 +1,82 @@
+# How Inbound works
+
+## The data model
+
+All the models are in [`backend/mainapp/models/`](../backend/mainapp/models), one per file.
+
+```mermaid
+erDiagram
+    Season ||--o{ Round : has
+    Round ||--o{ Section : has
+    Section ||--o{ Question : has
+    Season ||--o{ Candidate : "applied to"
+    Candidate ||--o{ Round_Info : "is in round"
+    Round ||--o{ Round_Info : ""
+    Candidate ||--o{ Sectional_Marks : ""
+    Section ||--o{ Sectional_Marks : ""
+    Candidate ||--o{ Question_Status : ""
+    Question ||--o{ Question_Status : ""
+    Season ||--o{ Interview_Panel : has
+    Interview_Panel }o--o{ User : members
+    Round_Info }o--o| Interview_Panel : "interviewed by"
+    Candidate ||--o{ Waitlist : "waiting for"
+    Candidate ||--o{ InfoToConvey : "to be told"
+    User ||--o{ Chats : sends
+```
+
+| Model | What one row is |
+| --- | --- |
+| `User` | An IMG member. Comes from Channel i on first login. `year` decides what they can do |
+| `Season` | One recruitment drive, e.g. "Developer recruitment 2026" (`season_type` is developer or designer) |
+| `Round` | A step of the season: test (`T`), tech interview (`IT`), HR interview (`IH`) or project (`P`) |
+| `Section`, `Question` | What a round is marked on. Questions have assignees, the members who mark them |
+| `Candidate` | A student who applied. `is_exterminated` means they're out |
+| `Round_Info` | A candidate in a round: total marks, normalised marks, remarks, panel, project link |
+| `Sectional_Marks`, `Question_Status` | A candidate's marks for one section or question |
+| `Interview_Panel` | A room with members, and who they're interviewing right now |
+| `Waitlist` | Candidates waiting for a panel in a round |
+| `InfoToConvey` | Something a candidate has to be told, and whether they have been |
+| `Chats` | A chat message, for everyone (`panel` empty) or for one panel |
+
+## How marks flow
+
+When a candidate is added to a round (`POST /api/round_candidates/`), the backend creates one `Sectional_Marks` row per section and one `Question_Status` row per question, all empty. Adding a section or question later adds rows for everyone already in the round.
+
+When someone changes a question's marks (`PATCH /api/marks/<id>/`), `QuestionStatusViewSet.update` recalculates, in order:
+
+1. that candidate's section total (`Sectional_Marks.sectional_marks`)
+2. the normalised marks of everyone in that section (`Sectional_Marks.normalize`)
+3. that candidate's round total (`Round_Info.marks_obtained`)
+4. the normalised marks of everyone in the round (`Round_Info.normalize`)
+
+Normalised marks are z-scores: (marks − mean) ÷ standard deviation, among candidates who have marks. These calculations are `@property` getters that save to the database, so reading them changes data.
+
+The shortlisting table comes from `GET /api/round_candidates/get_marks_by_round/<round>/?percent=50&filter-field=total_marks`. Its columns come from `GET /api/sections/get_section_groups/<round>/`.
+
+## Who can do what
+
+Permissions are in [`backend/mainapp/permissions.py`](../backend/mainapp/permissions.py), and are based only on `User.year`:
+
+- **4th years** can do everything.
+- **3rd years** can do everything, but the marks permissions also check the season's year. The shortlisting table only shows them marks from seasons at least two years old. Changing marks through the API isn't checked the same way.
+- **1st and 2nd years** can read seasons, rounds, panels and candidates' contact details, to call them. They can't see questions, marks or CGs.
+
+Users can't be changed through the API. They come from Channel i, or from `manage.py seed` on your laptop.
+
+## Live updates
+
+The frontend opens websockets to `/ws/`, routed in [`backend/Inbound/asgi.py`](../backend/Inbound/asgi.py):
+
+| Path | Used for |
+| --- | --- |
+| `/ws/anchor` | Tells the season page that marks changed |
+| `/ws/panelws/` | Tells the panels pages that a panel changed |
+| `/ws/chat/<room>/` | Chat. Room `0` is everyone, otherwise a panel's id |
+
+Only logged-in users can connect. On your laptop, messages go through an in-memory channel layer inside `runserver`. On a server with more than one process, set `REDIS_URL`.
+
+## Logging in
+
+In production, **Login With Omniport** goes through Channel i OAuth (`/api/send_token_request/` → Channel i → `/api/get_oauth_token/`). Only people with IMG's Maintainer role get in.
+
+On your laptop, `DEV_LOGIN` is on, and the same button goes to `/api/dev_login/` instead, where you pick a seeded user. `DEV_LOGIN` can't be turned on when `PRODUCTION` is on.

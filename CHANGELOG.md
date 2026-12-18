@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for MergeFest 2026.
+
+- One repo for the backend and frontend, with fresh history. No keys or passwords from the old repos are in it.
+- Runs with no setup: SQLite, an in-memory channel layer and emails printed to the terminal. Postgres, Redis, SMTP and Channel i are turned on from the environment (`backend/.env.example`).
+- `manage.py seed` makes three made-up seasons, and `/api/dev_login/` logs you in as any seeded user while `DEV_LOGIN` is on. `DEV_LOGIN` can't be on in production.
+- Django 4.1 to 5.2, Channels 3 to 4, and current versions of the other backend packages.
+- Websockets accept logged-in users only, and a chat message's sender is whoever is logged in, not whoever the message says.
+- Users can no longer be changed through the API, so nobody can edit their own year.
+- A season's default year is the current year, not the year the server started.
+- The frontend reads the backend's address from `REACT_APP_*` variables (`frontend/.env.example`), and builds again (it imported a `WEBSOCKET_HOST` that no longer existed).
+- Tests, CI, ruff, a contributing guide and docs.

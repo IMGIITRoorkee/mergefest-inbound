@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in Inbound is broken, wrong or confusing.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use only seeded or made-up data here. Never paste real candidates' names, phone numbers,
+        marks or screenshots from the real Inbound. For a security problem, don't open an issue:
+        message a maintainer privately (see CONTRIBUTING.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh `python manage.py seed --reset`, and say who you logged in as.
+      placeholder: |
+        1. Log in as Kabir Singh (3rd year)
+        2. Open Developer recruitment 2026 → Written test
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots, recording or error output
+      description: The browser console or the runserver terminal often says what went wrong.
+  - type: input
+    id: platform
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome on Windows 11, Firefox on Ubuntu 24.04, ...
+    validations:
+      required: true

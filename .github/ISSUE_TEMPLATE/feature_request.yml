@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest something Inbound should do.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: What are you trying to do while running a recruitment season, and what's missing or hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Inbound help?
+      description: Your idea. A sketch or a screenshot from another app is welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?

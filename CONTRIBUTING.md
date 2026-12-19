@@ -162,7 +162,7 @@ If you commit one by mistake, tell a maintainer straight away. Removing it in a 
 
 To report a bug, open an issue with the bug report form.
 
-Don't open a public issue for a security problem, such as a way to see marks you shouldn't or to act as another user. Message a maintainer from [`.github/CODEOWNERS`](.github/CODEOWNERS) privately instead.
+Don't open a public issue for a security problem, such as a way to see marks you shouldn't or to act as another user. Report it privately as [SECURITY.md](SECURITY.md) explains.
 
 ## AI tools
 

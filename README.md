@@ -6,7 +6,7 @@ IMG's recruitment manager. A season runs from the written test to the last inter
 
 ## Where it's going
 
-IMG used Inbound for its 2023 recruitment, then it sat untouched for three years. The goal is to get it ready for IMG's next recruitment season: fix what broke, make marking fast and fair across panels, and make it something a new batch of maintainers can run without the original author.
+IMG used Inbound for its 2023 recruitment, then it sat untouched for three years. The goal is to get it ready for IMG's next recruitment season: fix what broke, make marking fast and fair across panels, and make it something a new batch of maintainers can run without the original author. It's also being redesigned one screen at a time: [docs/design](docs/design/README.md) has the target screens, and the screenshots here show where it is today.
 
 Everything here runs on your laptop with made-up data. You don't need Channel i, Postgres or Redis.
 

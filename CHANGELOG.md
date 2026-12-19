@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for MergeFest 2026.
+Inbound as IMG last used it in 2023, set up to run on a laptop for MergeFest 2026.
 
 - One repo for the backend and frontend, with fresh history. No keys or passwords from the old repos are in it.
 - Runs with no setup: SQLite, an in-memory channel layer and emails printed to the terminal. Postgres, Redis, SMTP and Channel i are turned on from the environment (`backend/.env.example`).

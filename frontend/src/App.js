@@ -13,6 +13,7 @@ import { useSelector } from "react-redux";
 import Assessment from "./pages/assessment";
 import Student from "./pages/Student";
 import PanelPage from "./pages/PanelPage";
+import Kit from "./pages/Kit";
 import { useMemo } from "react";
 
 function App() {
@@ -35,6 +36,7 @@ function App() {
           <Route path="/assessment" element={<Assessment />} />
           <Route path="/student/:id" element={<Student />} />
           <Route path="/panel/:id" element={<PanelPage />} />
+          <Route path="/kit" element={<Kit />} />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

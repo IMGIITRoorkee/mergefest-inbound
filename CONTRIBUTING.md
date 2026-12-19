@@ -73,6 +73,8 @@ If port 3000 is taken, `npm run dev` uses the next free one and prints it. The b
 
 [docs/how-it-works.md](docs/how-it-works.md) explains the data model, how marks are calculated and who can do what. Read it before your first backend issue.
 
+[docs/design](docs/design/README.md) has the redesigned screens and the rules for building them, and <http://localhost:3000/kit> shows the colours, type and building blocks. Read it before your first frontend issue.
+
 ## Checks
 
 Run these before pushing.

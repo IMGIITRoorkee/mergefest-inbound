@@ -22,7 +22,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint --max-warnings 86 src"
+    "lint": "eslint --max-warnings 85 src"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

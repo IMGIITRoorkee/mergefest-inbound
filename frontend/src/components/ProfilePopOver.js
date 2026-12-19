@@ -1,125 +1,96 @@
 import React from "react";
-import { Button, Popover, Typography, Box } from "@mui/material";
-import { setAnchorEl } from "../features/profilePopOverSlice";
+import { Box, Button, Divider, Popover, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useDispatch, useSelector } from "react-redux";
-import BackendClient from "../BackendClient";
 import { useNavigate } from "react-router-dom";
+import { setAnchorEl } from "../features/profilePopOverSlice";
+import { changeTheme } from "../features/themeSlice";
+import BackendClient from "../BackendClient";
+import { InitialsAvatar, SegmentedControl } from "../design/components";
 
-export default function ProfilePopover(props) {
+function Row({ label, value }) {
+  const t = useTheme().palette.tokens;
+  return (
+    <Box
+      sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 0.5 }}
+    >
+      <Typography variant="body2" sx={{ color: t.ink3 }}>
+        {label}
+      </Typography>
+      <Typography variant="body2" noWrap>
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
+export default function ProfilePopover() {
+  const t = useTheme().palette.tokens;
   const dispatch = useDispatch();
-  const handleClose = () => {
-    dispatch(setAnchorEl(null));
-  };
-  const anchorEl = useSelector((state) => state.profilePopOver.anchorEl);
-  const open = Boolean(anchorEl);
-  const id = open ? "simple-popover" : undefined;
-  const user = useSelector((state) => state.user);
   const navigate = useNavigate();
+  const anchorEl = useSelector((state) => state.profilePopOver.anchorEl);
+  const user = useSelector((state) => state.user);
+  const themeName = useSelector((state) => state.theme.theme);
+  const close = () => dispatch(setAnchorEl(null));
 
   return (
-    <div>
-      <Popover
-        id={id}
-        open={open}
-        anchorEl={anchorEl}
-        onClose={handleClose}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "left",
-        }}
-      >
-        <Box
-          sx={{
-            width: "20rem",
-            padding: "1rem",
-            color: "secondary.main",
-          }}
-        >
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <Typography variant="h6" sx={{ color: "secondary.main" }}>
-              Name
-            </Typography>
-            <Typography display="inline" sx={{ color: "primary.contrastText" }}>
+    <Popover
+      open={Boolean(anchorEl)}
+      anchorEl={anchorEl}
+      onClose={close}
+      anchorOrigin={{ vertical: "top", horizontal: "right" }}
+      transformOrigin={{ vertical: "bottom", horizontal: "left" }}
+    >
+      <Box sx={{ width: 288, p: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
+          <InitialsAvatar name={user.name} size={40} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 600, fontSize: 15 }} noWrap>
               {user.name}
             </Typography>
-          </Box>
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <Typography
-              variant="h6"
-              sx={{ alignSelf: "center", color: "secondary.main" }}
-            >
-              Username
-            </Typography>
-            <Typography
-              sx={{ alignSelf: "center", color: "primary.contrastText" }}
-            >
-              {user.username}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <Typography
-              variant="h6"
-              sx={{ alignSelf: "center", color: "secondary.main" }}
-            >
-              Year
-            </Typography>
-            <Typography
-              sx={{ alignSelf: "center", color: "primary.contrastText" }}
-            >
-              {user.year}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <Typography
-              variant="h6"
-              sx={{ alignSelf: "center", color: "secondary.main" }}
-            >
-              Email
-            </Typography>
-            <Typography
-              sx={{ alignSelf: "center", color: "primary.contrastText" }}
-            >
+            <Typography variant="body2" sx={{ color: t.ink3 }} noWrap>
               {user.email}
             </Typography>
           </Box>
-          <Button
-            sx={{ width: "100%" }}
-            color="red"
-            variant="outlined"
-            onClick={() => {
-              BackendClient.get("logout/").then((res) => {
-                navigate("/login");
-              });
-            }}
-          >
-            Logout
-          </Button>
         </Box>
-      </Popover>
-    </div>
+        <Row label="Enrolment number" value={user.username} />
+        <Row label="Year" value={user.year} />
+        <Divider sx={{ my: 1.5 }} />
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Typography variant="body2" sx={{ color: t.ink3 }}>
+            Theme
+          </Typography>
+          <SegmentedControl
+            label="Theme"
+            value={themeName}
+            onChange={(name) => dispatch(changeTheme(name))}
+            options={[
+              { value: "Light", label: "Light" },
+              { value: "Dark", label: "Dark" },
+            ]}
+          />
+        </Box>
+        <Divider sx={{ my: 1.5 }} />
+        <Button
+          fullWidth
+          variant="outlined"
+          sx={{ color: t.bad }}
+          onClick={() => {
+            BackendClient.get("logout/").then(() => {
+              close();
+              navigate("/login");
+            });
+          }}
+        >
+          Sign out
+        </Button>
+      </Box>
+    </Popover>
   );
 }

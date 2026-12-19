@@ -44,11 +44,12 @@ export default function AddSeasonForm(props) {
               margin="normal"
               color="secondary"
               sx={{ input: { color: "primary.contrastText" } }}
-              InputLabelProps={{
-                style: { color: themes[theme].secondary.main },
-              }}
               {...field}
-            />
+              slotProps={{
+                inputLabel: {
+                  style: { color: themes[theme].secondary.main },
+                }
+              }} />
           )}
         />
 
@@ -66,14 +67,16 @@ export default function AddSeasonForm(props) {
               label="session"
               margin="normal"
               color="secondary"
-              InputProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
-              InputLabelProps={{
-                style: { color: themes[theme].secondary.main },
-              }}
               {...field}
-            />
+              slotProps={{
+                input: {
+                  style: { color: themes[theme].primary.contrastText },
+                },
+
+                inputLabel: {
+                  style: { color: themes[theme].secondary.main },
+                }
+              }} />
           )}
         />
         {errors.session && <div className="error">This field is required</div>}
@@ -92,13 +95,15 @@ export default function AddSeasonForm(props) {
               margin="normal"
               color="secondary"
               sx={{ input: { color: "primary.contrastText" } }}
-              InputProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
-              InputLabelProps={{
-                style: { color: themes[theme].secondary.main },
-              }}
-            >
+              slotProps={{
+                input: {
+                  style: { color: themes[theme].primary.contrastText },
+                },
+
+                inputLabel: {
+                  style: { color: themes[theme].secondary.main },
+                }
+              }}>
               <MenuItem value="designer" sx={{ color: "primary.contrastText" }}>
                 design
               </MenuItem>

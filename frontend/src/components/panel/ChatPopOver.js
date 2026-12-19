@@ -123,13 +123,15 @@ export default function ChatPopOver(props) {
                       width: "20rem",
                       margin: "1.5rem",
                     }}
-                    InputProps={{
-                      style: { color: themes[theme].primary.contrastText },
-                    }}
-                    InputLabelProps={{
-                      style: { color: themes[theme].secondary.main },
-                    }}
-                  ></TextField>
+                    slotProps={{
+                      input: {
+                        style: { color: themes[theme].primary.contrastText },
+                      },
+
+                      inputLabel: {
+                        style: { color: themes[theme].secondary.main },
+                      }
+                    }}></TextField>
                 </FormControl>
               )}
             />

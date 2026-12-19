@@ -50,12 +50,13 @@ export default function AddPanelForm(props) {
               margin="normal"
               color="secondary"
               disabled={false}
-              InputLabelProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
               sx={{ input: { color: "primary.contrastText" } }}
               {...field}
-            />
+              slotProps={{
+                inputLabel: {
+                  style: { color: themes[theme].primary.contrastText },
+                }
+              }} />
           )}
         />
 
@@ -74,18 +75,20 @@ export default function AddPanelForm(props) {
               label="panel type"
               margin="normal"
               color="secondary"
-              InputLabelProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
-              InputProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
               sx={{
                 color: "primary.contrastText",
                 width: "14rem",
                 input: { color: "primary.contrastText" },
               }}
-            >
+              slotProps={{
+                input: {
+                  style: { color: themes[theme].primary.contrastText },
+                },
+
+                inputLabel: {
+                  style: { color: themes[theme].primary.contrastText },
+                }
+              }}>
               <MenuItem value="tech" sx={{ color: "primary.contrastText" }}>
                 Tech
               </MenuItem>

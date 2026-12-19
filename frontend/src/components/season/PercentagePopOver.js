@@ -54,13 +54,15 @@ export default function PercentagePopOver(props) {
                   size="small"
                   color="secondary"
                   sx={{ input: { color: "primary.contrastText" } }}
-                  InputProps={{
-                    style: { color: themes[theme].primary.contrastText },
-                  }}
-                  InputLabelProps={{
-                    style: { color: themes[theme].secondary.contrastText },
-                  }}
-                >
+                  slotProps={{
+                    input: {
+                      style: { color: themes[theme].primary.contrastText },
+                    },
+
+                    inputLabel: {
+                      style: { color: themes[theme].secondary.contrastText },
+                    }
+                  }}>
                   {props.columns.map((column, id) => {
                     return (
                       <MenuItem
@@ -90,14 +92,16 @@ export default function PercentagePopOver(props) {
                 margin="normal"
                 color="secondary"
                 sx={{ input: { color: "primary.contrastText" } }}
-                InputProps={{
-                  style: { color: themes[theme].primary.contrastText },
-                }}
-                InputLabelProps={{
-                  style: { color: themes[theme].secondary.main },
-                }}
                 {...field}
-              />
+                slotProps={{
+                  input: {
+                    style: { color: themes[theme].primary.contrastText },
+                  },
+
+                  inputLabel: {
+                    style: { color: themes[theme].secondary.main },
+                  }
+                }} />
             )}
           />
           <input

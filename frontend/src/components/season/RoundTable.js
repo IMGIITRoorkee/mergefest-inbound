@@ -28,6 +28,7 @@ import { setOpen as sectionAddModalOpenFunction } from "../../features/sectionAd
 import AddIcon from "@mui/icons-material/Add";
 import ConfirmDelete from "../ConfirmDelete";
 import { useNavigate } from "react-router-dom";
+import { commitCellEdits, firstPage, selectedRows } from "../grid";
 const columns1 = [
   {
     field: "id",
@@ -73,6 +74,17 @@ const columns1 = [
   },
 ];
 
+function withStringFields(node) {
+  if (node.children) {
+    return {
+      ...node,
+      groupId: String(node.groupId),
+      children: node.children.map(withStringFields),
+    };
+  }
+  return { ...node, field: String(node.field) };
+}
+
 export default function RoundTable(props) {
   const dispatch = useDispatch();
   const roundId = useSelector((state) => state.roundTab.value);
@@ -106,10 +118,10 @@ export default function RoundTable(props) {
     }
   }, [roundId, round, dispatch, user.year]);
   const selectionModel = useSelector(
-    (state) => state.candidateSelection.selectionModel
+    (state) => state.candidateSelection.selectionModel,
   );
   const candidateListData = useSelector(
-    (state) => state.candidateList.candidateListData
+    (state) => state.candidateList.candidateListData,
   );
   var rows = candidateListData;
   if (user.year < 3) {
@@ -130,10 +142,10 @@ export default function RoundTable(props) {
     }
   }
   const candidateColumns = useSelector(
-    (state) => state.candidateList.columnsData
+    (state) => state.candidateList.columnsData,
   );
   const candidateGroups = useSelector(
-    (state) => state.candidateList.sectionGroupData
+    (state) => state.candidateList.sectionGroupData,
   );
 
   const handleClick = (event) => {
@@ -156,7 +168,7 @@ export default function RoundTable(props) {
   const deleteStudent = () => {
     for (var x in selectionModel) {
       BackendClient.delete(
-        "round_candidates/" + selectionModel[x].id + "/"
+        "round_candidates/" + selectionModel[x].id + "/",
       ).then(() => {
         if (round.type === "P" && user.year > 2) {
           const listRequest = getProjectCandidateList();
@@ -221,7 +233,7 @@ export default function RoundTable(props) {
                     "candidates/" + selectionModel[x].student_id + "/",
                     {
                       is_exterminated: true,
-                    }
+                    },
                   );
                 }
               }}
@@ -240,8 +252,12 @@ export default function RoundTable(props) {
       </GridFooterContainer>
     );
   };
-  var columnGroups = candidateGroups;
-  var columns = candidateColumns;
+  // The backend names question columns by number; the grid wants strings.
+  var columns = candidateColumns.map((column) => ({
+    ...column,
+    field: String(column.field),
+  }));
+  var columnGroups = candidateGroups.map(withStringFields);
   columns = [
     {
       field: "total_marks",
@@ -403,14 +419,14 @@ export default function RoundTable(props) {
       <DataGrid
         rows={rows}
         columns={columns}
-        pageSize={10}
-        rowsPerPageOptions={[10]}
-        components={{
-          Toolbar: CustomToolbar,
-          Footer: CustomFooter,
-          BaseCheckbox: CustomCheckBox,
+        pageSizeOptions={[10]}
+        slots={{
+          toolbar: CustomToolbar,
+          footer: CustomFooter,
+          baseCheckbox: CustomCheckBox,
         }}
         initialState={{
+          ...firstPage(10),
           columns: {
             columnVisibilityModel: {
               student_id: false,
@@ -420,19 +436,16 @@ export default function RoundTable(props) {
             },
           },
         }}
-        experimentalFeatures={{ columnGrouping: true }}
-        onSelectionModelChange={(ids) => {
-          const selectedIDs = new Set(ids);
-          const selectedRowData = candidateListData.filter((row) =>
-            selectedIDs.has(row.id)
+        onRowSelectionModelChange={(selection) => {
+          dispatch(
+            setSelectionModel(selectedRows(selection, candidateListData)),
           );
-          dispatch(setSelectionModel(selectedRowData));
         }}
         onCellDoubleClick={handleDoubleClick}
-        onCellEditCommit={(data) => {
+        processRowUpdate={commitCellEdits((data) => {
           if (round.type === "P") {
             BackendClient.get(
-              "sections/?round=" + roundId + "&" + "name=" + data.field
+              "sections/?round=" + roundId + "&" + "name=" + data.field,
             ).then((res) => {
               BackendClient.get("round_candidates/" + data.id + "/").then(
                 (res2) => {
@@ -440,31 +453,31 @@ export default function RoundTable(props) {
                     "sectional_marks/?student=" +
                       res2.data.student.id +
                       "&section=" +
-                      res.data[0].id
+                      res.data[0].id,
                   ).then((res3) => {
                     BackendClient.patch(
                       "sectional_marks/" + res3.data[0].id + "/",
-                      { marks: data.value }
+                      { marks: data.value },
                     );
                   });
-                }
+                },
               );
             });
           } else {
             let a = candidateListData.filter(
-              (candidate) => candidate.id === data.id
+              (candidate) => candidate.id === data.id,
             );
             updateCandidateMarks(a[0].student_id, data.field, data.value);
           }
-        }}
+        })}
         columnGroupingModel={columnGroups}
         checkboxSelection
-        disableSelectionOnClick
+        disableRowSelectionOnClick
         getRowClassName={(params) =>
           params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
         }
         isRowSelectable={(params) => !params.is_exterminated}
-        componentsProps={{
+        slotProps={{
           panel: {
             sx: {
               "& .MuiTypography-root": {
@@ -507,6 +520,7 @@ export default function RoundTable(props) {
             },
           },
         }}
+        showToolbar
       ></DataGrid>
     </div>
   );

@@ -27,6 +27,7 @@ import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 import { setOpen as sectionAddModalOpenFunction } from "../../features/sectionAddModalSlice";
 import AddIcon from "@mui/icons-material/Add";
 import SectionAddModal from "../season/SectionAddModal";
+import { firstPage } from "../grid";
 export default function PanelModal() {
   let rows = [];
   let columns = [];
@@ -42,25 +43,25 @@ export default function PanelModal() {
     dispatch(setStudent(data.student));
     dispatch(setRound(data.round));
     let StudentData = await BackendClient.get(
-      "candidates/" + data.student + "/"
+      "candidates/" + data.student + "/",
     ).then((res) => {
       return res.data;
     });
     dispatch(setStudentData(StudentData));
     let RoundData = await BackendClient.get(
-      "round_candidates/?student=" + data.student
+      "round_candidates/?student=" + data.student,
     ).then((res) => {
       return res.data;
     });
     dispatch(setRoundData(RoundData));
     let sectionData = await BackendClient.get(
-      "sections/?round=" + data.round
+      "sections/?round=" + data.round,
     ).then((res) => {
       return res.data;
     });
     dispatch(setSectionData(sectionData));
     let marksData = await BackendClient.get(
-      "round_candidates/get_projects_by_round/" + data.round + "/"
+      "round_candidates/get_projects_by_round/" + data.round + "/",
     ).then((res) => {
       return res.data;
     });
@@ -125,7 +126,7 @@ export default function PanelModal() {
 
   const onCommentSubmit = async (data) => {
     const roundInfo = await BackendClient.get(
-      "round_candidates/?round=" + round + "&student=" + student
+      "round_candidates/?round=" + round + "&student=" + student,
     ).then((res) => {
       return res.data;
     });
@@ -169,16 +170,10 @@ export default function PanelModal() {
                       input: { color: "primary.contrastText" },
                       width: "14rem",
                     }}
-                    InputProps={{
-                      style: { color: themes[theme].primary.contrastText },
-                    }}
-                    InputLabelProps={{
-                      style: { color: themes[theme].secondary.main },
-                    }}
                     onChange={async (event) => {
                       field.onChange(event);
                       let data = await BackendClient.get(
-                        "round_candidates/?round=" + event.target.value
+                        "round_candidates/?round=" + event.target.value,
                       ).then((res) => {
                         return res.data;
                       });
@@ -187,6 +182,15 @@ export default function PanelModal() {
                         List.push(data[x].student);
                       }
                       changeStudentList(List);
+                    }}
+                    slotProps={{
+                      input: {
+                        style: { color: themes[theme].primary.contrastText },
+                      },
+
+                      inputLabel: {
+                        style: { color: themes[theme].secondary.main },
+                      },
                     }}
                   >
                     {rounds.map((round, id) => {
@@ -223,11 +227,14 @@ export default function PanelModal() {
                       input: { color: "primary.contrastText" },
                       width: "14rem",
                     }}
-                    InputProps={{
-                      style: { color: themes[theme].primary.contrastText },
-                    }}
-                    InputLabelProps={{
-                      style: { color: themes[theme].secondary.main },
+                    slotProps={{
+                      input: {
+                        style: { color: themes[theme].primary.contrastText },
+                      },
+
+                      inputLabel: {
+                        style: { color: themes[theme].secondary.main },
+                      },
                     }}
                   >
                     {studentList.map((student, id) => {
@@ -280,7 +287,13 @@ export default function PanelModal() {
                 <Typography variant="h6" sx={{ color: "secondary.main" }}>
                   Name :{" "}
                 </Typography>
-                <Typography display="inline">{studentData.name} </Typography>
+                <Typography
+                  sx={{
+                    display: "inline",
+                  }}
+                >
+                  {studentData.name}{" "}
+                </Typography>
               </>
               <>
                 <Typography variant="h6" sx={{ color: "secondary.main" }}>
@@ -339,9 +352,9 @@ export default function PanelModal() {
           <DataGrid
             rows={rows}
             columns={columns}
-            pageSize={10}
+            initialState={firstPage(10)}
             autoHeight
-            rowsPerPageOptions={[10]}
+            pageSizeOptions={[10]}
             hideFooter={true}
             sx={{
               color: "primary.contrastText",
@@ -385,13 +398,16 @@ export default function PanelModal() {
                     input: { color: "primary.contrastText" },
                     width: "80%",
                   }}
-                  InputProps={{
-                    style: { color: themes[theme].primary.contrastText },
-                  }}
-                  InputLabelProps={{
-                    style: { color: themes[theme].secondary.main },
-                  }}
                   {...field}
+                  slotProps={{
+                    input: {
+                      style: { color: themes[theme].primary.contrastText },
+                    },
+
+                    inputLabel: {
+                      style: { color: themes[theme].secondary.main },
+                    },
+                  }}
                 />
               )}
             />

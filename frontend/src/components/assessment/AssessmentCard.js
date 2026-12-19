@@ -3,6 +3,7 @@ import { DataGrid } from "@mui/x-data-grid";
 import { useEffect, useState } from "react";
 import BackendClient from "../../BackendClient";
 import getStudentByQuestion from "../../requests/getStudentsByQuestion";
+import { commitCellEdits, firstPage } from "../grid";
 
 export default function AssessmentCard(props) {
   const [studentData, setStudentData] = useState([]);
@@ -62,12 +63,22 @@ export default function AssessmentCard(props) {
         <Typography color="secondary" variant="h5" align="center">
           {props.question.question_name}
         </Typography>
-        <Typography color="primary.contrastText">
+        <Typography
+          sx={{
+            color: "primary.contrastText",
+          }}
+        >
           {props.question.question_text}
         </Typography>
         <Box sx={{ display: "flex" }}>
           <Typography color="secondary">Max Marks:</Typography>
-          <Typography color="primary.contrastText">100</Typography>
+          <Typography
+            sx={{
+              color: "primary.contrastText",
+            }}
+          >
+            100
+          </Typography>
         </Box>
       </Box>
       <Box sx={{ width: "100%" }}>
@@ -86,21 +97,22 @@ export default function AssessmentCard(props) {
           rows={uncheckedRows}
           columns={columns}
           autoHeight
-          pageSize={4}
+          pageSizeOptions={[4]}
           initialState={{
+            ...firstPage(4),
             columns: {
               columnVisibilityModel: {
                 studentId: false,
               },
             },
           }}
-          onCellEditCommit={(data) => {
+          processRowUpdate={commitCellEdits((data) => {
             BackendClient.patch("/marks/" + data.id + "/", {
               marks: data.value,
             }).then((res) => {
               getStudentByQuestion(props.question.id, setStudentData);
             });
-          }}
+          })}
         ></DataGrid>
         <Typography color="secondary" align="center">
           Checked
@@ -109,21 +121,22 @@ export default function AssessmentCard(props) {
           rows={checkedRows}
           columns={columns}
           autoHeight
-          pageSize={4}
+          pageSizeOptions={[4]}
           initialState={{
+            ...firstPage(4),
             columns: {
               columnVisibilityModel: {
                 studentId: false,
               },
             },
           }}
-          onCellEditCommit={(data) => {
+          processRowUpdate={commitCellEdits((data) => {
             BackendClient.patch("/marks/" + data.id, {
               marks: data.value,
             }).then((res) => {
               getStudentByQuestion(props.question.id, setStudentData);
             });
-          }}
+          })}
           sx={{
             ".headers": {
               color: "secondary.main",

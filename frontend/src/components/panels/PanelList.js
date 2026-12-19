@@ -42,14 +42,13 @@ const PanelList = (props) => {
   }, [dispatch, seasonValue]);
   return (
     <Box
-      backgroundColor="background.paper"
       sx={{
+        backgroundColor: "background.paper",
         display: "flex",
         flexWrap: "wrap",
         width: "70%",
-        boxSizing: "border-box",
-      }}
-    >
+        boxSizing: "border-box"
+      }}>
       {isLoading ? (
         <CircularProgress />
       ) : (

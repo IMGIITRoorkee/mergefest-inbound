@@ -33,7 +33,9 @@ export default function SectionCard(props) {
   return (
     <Card sx={{ margin: "2rem", padding: "2rem" }}>
       <CardActionArea>
-        <Typography variant="h6" color="primary.contrastText">
+        <Typography variant="h6" sx={{
+          color: "primary.contrastText"
+        }}>
           {props.sectionData.section.name}
         </Typography>
         <form onSubmit={handleSubmit(onSubmit)}>
@@ -54,13 +56,15 @@ export default function SectionCard(props) {
                     width: "10rem",
                     margin: "1.5rem 0rem",
                   }}
-                  InputProps={{
-                    style: { color: themes[theme].primary.contrastText },
-                  }}
-                  InputLabelProps={{
-                    style: { color: themes[theme].secondary.main },
-                  }}
-                ></TextField>
+                  slotProps={{
+                    input: {
+                      style: { color: themes[theme].primary.contrastText },
+                    },
+
+                    inputLabel: {
+                      style: { color: themes[theme].secondary.main },
+                    }
+                  }}></TextField>
               </FormControl>
             )}
           />
@@ -82,13 +86,15 @@ export default function SectionCard(props) {
                     width: "30rem",
                     margin: "1.5rem",
                   }}
-                  InputProps={{
-                    style: { color: themes[theme].primary.contrastText },
-                  }}
-                  InputLabelProps={{
-                    style: { color: themes[theme].secondary.main },
-                  }}
-                ></TextField>
+                  slotProps={{
+                    input: {
+                      style: { color: themes[theme].primary.contrastText },
+                    },
+
+                    inputLabel: {
+                      style: { color: themes[theme].secondary.main },
+                    }
+                  }}></TextField>
               </FormControl>
             )}
           />

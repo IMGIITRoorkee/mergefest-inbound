@@ -23,6 +23,7 @@ import { setAnchorEl as setAnchor } from "../../features/csvUploadPopOverSlice";
 import BackendClient from "../../BackendClient";
 import { useState } from "react";
 import ConfirmDelete from "../ConfirmDelete";
+import { commitCellEdits, firstPage, selectedRows } from "../grid";
 
 const FIXED_COLUMNS = [
   {
@@ -68,6 +69,8 @@ const FIXED_COLUMNS = [
     headerClassName: "super-app-theme--header",
     editable: true,
 
+    display: "flex",
+
     renderCell: (status, id) => {
       return status.value ? (
         <CancelIcon color="red"></CancelIcon>
@@ -81,6 +84,7 @@ const FIXED_COLUMNS = [
     headerName: "From",
     headerClassName: "super-app-theme--header",
     flex: 10,
+    display: "flex",
     renderCell: (from, id) => {
       return from.value == "T" ? (
         <Typography>Test</Typography>
@@ -134,11 +138,11 @@ export default function CandidateListTable() {
   }, [year]);
 
   const selectionModel = useSelector(
-    (state) => state.candidateSelection.selectionModel
+    (state) => state.candidateSelection.selectionModel,
   );
   const dispatch = useDispatch();
   const candidateListData = useSelector(
-    (state) => state.seasonCandidateList.seasonCandidateListData
+    (state) => state.seasonCandidateList.seasonCandidateListData,
   );
   const rows2 = [
     candidateListData.map((data, id) => {
@@ -182,7 +186,7 @@ export default function CandidateListTable() {
         () => {
           const listRequest = getRoundCandidateList();
           listRequest(dispatch, roundId);
-        }
+        },
       );
     }
   };
@@ -234,12 +238,12 @@ export default function CandidateListTable() {
       <DataGrid
         rows={candidateListData}
         columns={columns}
-        pageSize={10}
-        rowsPerPageOptions={[10]}
-        components={{
-          Toolbar: CustomToolbar,
-          Footer: CustomFooter,
-          BaseCheckbox: CustomCheckBox,
+        initialState={firstPage(10)}
+        pageSizeOptions={[10]}
+        slots={{
+          toolbar: CustomToolbar,
+          footer: CustomFooter,
+          baseCheckbox: CustomCheckBox,
         }}
         sx={{
           backgroundColor: "background.paper",
@@ -248,19 +252,16 @@ export default function CandidateListTable() {
             color: "secondary.main",
           },
         }}
-        onSelectionModelChange={(ids) => {
-          const selectedIDs = new Set(ids);
-          const selectedRowData = rows2[0].filter((row) =>
-            selectedIDs.has(row.id)
-          );
-          dispatch(setSelectionModel(selectedRowData));
+        onRowSelectionModelChange={(selection) => {
+          dispatch(setSelectionModel(selectedRows(selection, rows2[0])));
         }}
         checkboxSelection
-        disableSelectionOnClick
-        onCellEditCommit={(params) => {
+        disableRowSelectionOnClick
+        processRowUpdate={commitCellEdits((params) => {
           var data = { [params.field]: params.value };
           updateCandidateData(params.id, data);
-        }}
+        })}
+        showToolbar
       ></DataGrid>
     </div>
   );

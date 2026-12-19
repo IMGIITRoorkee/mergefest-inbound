@@ -12,10 +12,10 @@ const row = (isConveyed) => ({
 
 test("the switch shows whether the information was conveyed", () => {
   render(<ConveyButton checked={row(true)} />);
-  expect(screen.getByRole("checkbox")).toBeChecked();
+  expect(screen.getByRole("switch")).toBeChecked();
 });
 
 test("the switch is off when it was not conveyed", () => {
   render(<ConveyButton checked={row(false)} />);
-  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByRole("switch")).not.toBeChecked();
 });

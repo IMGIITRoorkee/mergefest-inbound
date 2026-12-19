@@ -4,13 +4,14 @@ import { setOpen } from "../../features/assessmentModalSlice";
 
 import { DataGrid } from "@mui/x-data-grid";
 import updateCandidateMarks from "../../requests/updateCandidateMarks";
+import { commitCellEdits, firstPage } from "../grid";
 
 const AssessmentModal = (props) => {
   const studentData = useSelector((state) => {
     return state.student.studentData;
   });
   const assessmentModalOpen = useSelector(
-    (state) => state.assessmentModal.open
+    (state) => state.assessmentModal.open,
   );
 
   const marks = useSelector((state) => state.candidateMarks.candidateMarksData);
@@ -54,7 +55,13 @@ const AssessmentModal = (props) => {
           >
             <>
               <Typography variant="h6">Name : </Typography>
-              <Typography display="inline">{studentData.name} </Typography>
+              <Typography
+                sx={{
+                  display: "inline",
+                }}
+              >
+                {studentData.name}{" "}
+              </Typography>
             </>
             <>
               <Typography variant="h6">Email : </Typography>
@@ -123,17 +130,17 @@ const AssessmentModal = (props) => {
                       <DataGrid
                         columns={columns}
                         rows={rowList}
-                        pageSize={10}
-                        rowsPerPageOptions={[10]}
+                        initialState={firstPage(10)}
+                        pageSizeOptions={[10]}
                         autoHeight
                         hideFooter={true}
-                        onCellEditCommit={(params) => {
+                        processRowUpdate={commitCellEdits((params) => {
                           updateCandidateMarks(
                             params.id,
                             params.field,
-                            params.value
+                            params.value,
                           );
-                        }}
+                        })}
                       ></DataGrid>
                     </Box>
                   )}

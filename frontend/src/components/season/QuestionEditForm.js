@@ -58,14 +58,16 @@ export default function EditQuestionForm(props) {
               margin="normal"
               color="secondary"
               sx={{ input: { color: "primary.contrastText" } }}
-              InputProps={{
-                style: { color: themes[theme].primary.contrastText },
-              }}
-              InputLabelProps={{
-                style: { color: themes[theme].secondary.main },
-              }}
               {...field}
-            />
+              slotProps={{
+                input: {
+                  style: { color: themes[theme].primary.contrastText },
+                },
+
+                inputLabel: {
+                  style: { color: themes[theme].secondary.main },
+                }
+              }} />
           )}
         />
 

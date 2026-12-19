@@ -6,6 +6,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { useEffect } from "react";
 import BackendClient from "../../BackendClient";
 import { Button } from "@mui/material";
+import { commitCellEdits, firstPage } from "../grid";
 
 const columns = [
   { field: "id", headerName: "ID", flex: 1, headerClassName: "headers" },
@@ -22,6 +23,7 @@ const columns = [
     field: "conveyed",
     headerName: "Conveyed",
     flex: 8,
+    display: "flex",
     renderCell: (conveyed, id) => <ConveyButton checked={conveyed} id={id} />,
     editable: true,
     headerClassName: "headers",
@@ -44,6 +46,7 @@ const columns = [
     field: "sendEmail",
     headerName: "Send Email",
     flex: 10,
+    display: "flex",
     renderCell: (row) => {
       return (
         <Button
@@ -65,7 +68,7 @@ const columns = [
 export default function InformationTable() {
   const dispatch = useDispatch();
   const informationData = useSelector(
-    (state) => state.information.informationData
+    (state) => state.information.informationData,
   );
   const seasonValue = useSelector((state) => state.season.value);
   useEffect(() => {
@@ -91,10 +94,10 @@ export default function InformationTable() {
       <DataGrid
         rows={rows2[0]}
         columns={columns}
-        pageSize={10}
-        rowsPerPageOptions={[10]}
-        components={{
-          Toolbar: GridToolbar,
+        initialState={firstPage(10)}
+        pageSizeOptions={[10]}
+        slots={{
+          toolbar: GridToolbar,
         }}
         sx={{
           backgroundColor: "background.paper",
@@ -103,7 +106,7 @@ export default function InformationTable() {
             color: "secondary.main",
           },
         }}
-        onCellEditCommit={(event) => {
+        processRowUpdate={commitCellEdits((event) => {
           let current_date = new Date();
           console.log(event.value, typeof event.value);
           console.log("current_data", current_date, typeof current_date);
@@ -112,10 +115,11 @@ export default function InformationTable() {
             BackendClient.patch(
               "round_candidates/" + res.data.round_info.id + "/",
 
-              { time_start: event.value }
+              { time_start: event.value },
             );
           });
-        }}
+        })}
+        showToolbar
       />
     </div>
   );

@@ -157,12 +157,6 @@ export default function BeginPanelModal(props) {
                       width: "20rem",
                       margin: "1.5rem",
                     }}
-                    InputProps={{
-                      style: { color: themes[theme].primary.contrastText },
-                    }}
-                    InputLabelProps={{
-                      style: { color: themes[theme].secondary.main },
-                    }}
                     onChange={async (event) => {
                       field.onChange(event);
                       let data = await BackendClient.get(
@@ -176,7 +170,15 @@ export default function BeginPanelModal(props) {
                       }
                       changeStudentList(List);
                     }}
-                  >
+                    slotProps={{
+                      input: {
+                        style: { color: themes[theme].primary.contrastText },
+                      },
+
+                      inputLabel: {
+                        style: { color: themes[theme].secondary.main },
+                      }
+                    }}>
                     {rounds.map((round, id) => {
                       if (round.name != null) {
                         return (
@@ -213,13 +215,15 @@ export default function BeginPanelModal(props) {
                       margin: "1.5rem",
                       width: "20rem",
                     }}
-                    InputProps={{
-                      style: { color: themes[theme].primary.contrastText },
-                    }}
-                    InputLabelProps={{
-                      style: { color: themes[theme].secondary.main },
-                    }}
-                  >
+                    slotProps={{
+                      input: {
+                        style: { color: themes[theme].primary.contrastText },
+                      },
+
+                      inputLabel: {
+                        style: { color: themes[theme].secondary.main },
+                      }
+                    }}>
                     {studentList.map((student, id) => {
                       if (student.name != null) {
                         return (

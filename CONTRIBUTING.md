@@ -93,6 +93,18 @@ npm test
 npm run build
 ```
 
+If you changed a page, the API or live updates, also run the end-to-end tests.
+They start their own backend and frontend on ports 8100 and 3100 with fresh seeded data, then click through the app in Chromium:
+
+```sh
+# in frontend/, with the backend's venv active
+npx playwright install chromium   # once
+npm run e2e
+```
+
+If your Python is called `python3`, run `PYTHON=python3 npm run e2e`.
+The tests are in `frontend/e2e/`.
+
 `ruff format .` fixes the formatting of your files, so commit what it changes.
 If you changed a model, run `python manage.py makemigrations` and commit the new migration too.
 

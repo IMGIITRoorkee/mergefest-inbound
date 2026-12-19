@@ -33,3 +33,8 @@ dump.rdb
 *.swp
 .DS_Store
 Thumbs.db
+
+# End-to-end tests (frontend/playwright.config.mjs)
+backend/e2e.sqlite3
+frontend/test-results/
+frontend/playwright-report/

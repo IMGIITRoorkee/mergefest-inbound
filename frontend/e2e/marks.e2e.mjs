@@ -1,0 +1,72 @@
+import { test, expect } from "@playwright/test";
+import { API, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
+
+// Seeded data: in Developer recruitment 2026, Jatin Menon has 30 in the written test.
+const SEASON = "Developer recruitment 2026";
+
+async function openSeason(page) {
+  await page.goto("/dashboard");
+  await page.getByText(SEASON, { exact: true }).first().click();
+  await expect(page).toHaveURL(/\/season\?sid=\d+$/);
+}
+
+function totalOf(page, name) {
+  return page.getByRole("row").filter({ hasText: name }).locator('[data-field="total_marks"]');
+}
+
+test("a 4th year sees candidates' CGs and the written test's totals", async ({ page }) => {
+  const noErrors = watchForErrors(page);
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await expect(page.getByRole("columnheader", { name: "CG" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await expect(page.getByRole("columnheader", { name: "Total" })).toBeVisible();
+  await expect(totalOf(page, "Jatin Menon")).toHaveText("30");
+  noErrors();
+});
+
+test("a 2nd year sees no CGs and no marks", async ({ page }) => {
+  await signIn(page, USERS.secondYear);
+  await openSeason(page);
+  await expect(page.getByRole("row").filter({ hasText: "Aditi Saxena" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "CG" })).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await expect(page.getByText("No rows")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Total" })).toHaveCount(0);
+});
+
+test("a changed mark reaches an open page without a reload", async ({ page }) => {
+  const noErrors = watchForErrors(page);
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  const total = totalOf(page, "Jatin Menon");
+  await expect(total).toHaveText("30");
+
+  // Find one of Jatin Menon's marked answers in the written test.
+  const request = page.context().request;
+  const sid = new URL(page.url()).searchParams.get("sid");
+  const rounds = await (await request.get(`${API}rounds/?season=${sid}`)).json();
+  const written = rounds.find((round) => round.name === "Written test");
+  const table = await (
+    await request.get(
+      `${API}round_candidates/get_marks_by_round/${written.id}/?percent=100&filter-field=total_marks`
+    )
+  ).json();
+  const jatin = table.find((row) => row.student_name === "Jatin Menon");
+  const question = Object.keys(jatin).find((key) => /^\d+$/.test(key) && jatin[key] !== null);
+  const [answer] = await (
+    await request.get(`${API}marks/?student=${jatin.student_id}&question=${question}`)
+  ).json();
+
+  try {
+    await patch(page, `marks/${answer.id}/`, { marks: answer.marks + 3 });
+    // The backend recalculates the total and tells open pages over the websocket.
+    await expect(total).toHaveText("33");
+  } finally {
+    await patch(page, `marks/${answer.id}/`, { marks: answer.marks });
+  }
+  noErrors();
+});

@@ -15,6 +15,7 @@ from rest_framework import status
 import io
 import pandas
 from mainapp.marks import recalculate
+from mainapp.permissions import SeniorsChangeEveryoneReads, is_senior
 
 
 class CandidiateViewSet(viewsets.ModelViewSet):
@@ -23,10 +24,10 @@ class CandidiateViewSet(viewsets.ModelViewSet):
     ordering_fields = ["name", "email", "branch", "enrollment_number", "season"]
     filterset_fields = ["name", "email", "branch", "enrollment_number", "season"]
     ordering = ["name"]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
-        if self.request.user.year > 2:
+        if is_senior(self.request.user):
             if self.action == "list":
                 return CandidateSerializer
             if self.action == "retrieve":

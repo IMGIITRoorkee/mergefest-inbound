@@ -9,7 +9,7 @@ from mainapp.serializers import QuestionSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from mainapp.permissions import FullAccessPermission
+from mainapp.permissions import SeniorsOnly
 from rest_framework.permissions import IsAuthenticated
 from mainapp.serializers import QuestionDefaultSerializer
 from rest_framework.decorators import action
@@ -24,7 +24,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
     ordering_fields = ["question_text", "section", "asignee"]
     filterset_fields = ["question_text", "section", "asignee"]
     ordering = ["question_text"]
-    permission_classes = [FullAccessPermission, IsAuthenticated]
+    permission_classes = [SeniorsOnly]
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -34,7 +34,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return QuestionDefaultSerializer
 
     def destroy(self, request, pk, *args, **kwargs):
-        instance = Question.objects.select_related("section").get(pk=pk)
+        instance = self.get_object()
         round_id = instance.section.round_id
         instance.delete()
         recalculate(round_id)

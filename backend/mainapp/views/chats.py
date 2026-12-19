@@ -6,7 +6,6 @@ from rest_framework import filters
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework import status
-from mainapp.permissions import FullAccessPermission, ReadOnly
 from rest_framework.response import Response
 
 

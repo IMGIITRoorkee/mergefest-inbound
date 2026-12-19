@@ -4,10 +4,9 @@ from mainapp.serializers import InterviewPanelSerializer
 from mainapp.serializers import InterviewPanelDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework import status
-from mainapp.permissions import ReadOnly, FullAccessPermission
+from mainapp.permissions import SeniorsChangeEveryoneReads
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from rest_framework.response import Response
@@ -19,7 +18,7 @@ class InterviewPanelViewSet(viewsets.ModelViewSet):
     ordering_fields = ["members", "season", "is_active", "location", "type"]
     filterset_fields = ["members", "season", "is_active", "location", "type"]
     ordering = ["-is_active"]
-    permission_classes = [IsAuthenticated, FullAccessPermission | ReadOnly]
+    permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
         if self.action == "list":

@@ -6,7 +6,7 @@ LIST_ENDPOINTS = [
     "candidates/",
     "info/",
     "panels/",
-    # "marks/" returns 500: QuestionStatusViewSet filters on a field that doesn't exist.
+    "marks/",
     "questions/",
     "rounds/",
     "seasons/",
@@ -23,12 +23,7 @@ def test_a_4th_year_can_list(fourth_year, endpoint):
     assert fourth_year.get(f"/api/{endpoint}").status_code == 200
 
 
-# questions/ and sectional_marks/ return 500 instead of 403 when logged out:
-# their permission classes read request.user.year before checking the login.
-LOGGED_OUT_403 = [e for e in LIST_ENDPOINTS if e not in ("questions/", "sectional_marks/")]
-
-
-@pytest.mark.parametrize("endpoint", LOGGED_OUT_403)
+@pytest.mark.parametrize("endpoint", LIST_ENDPOINTS)
 def test_logged_out_users_get_nothing(seeded, endpoint):
     assert APIClient().get(f"/api/{endpoint}").status_code == 403
 

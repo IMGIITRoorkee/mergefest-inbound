@@ -4,10 +4,9 @@ from mainapp.serializers import RoundSerializer
 from mainapp.serializers import RoundDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework import status
-from mainapp.permissions import ReadOnly, FullAccessPermission
+from mainapp.permissions import SeniorsChangeEveryoneReads
 
 
 class RoundViewSet(viewsets.ModelViewSet):
@@ -16,7 +15,7 @@ class RoundViewSet(viewsets.ModelViewSet):
     ordering_fields = ["name", "season", "type"]
     filterset_fields = ["name", "season", "type"]
     ordering = ["name"]
-    permission_classes = [IsAuthenticated, FullAccessPermission | ReadOnly]
+    permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
         if self.action == "list":

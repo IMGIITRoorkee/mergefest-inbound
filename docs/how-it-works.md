@@ -56,11 +56,21 @@ The shortlisting table comes from `GET /api/round_candidates/get_marks_by_round/
 
 ## Who can do what
 
-Permissions are in [`backend/mainapp/permissions.py`](../backend/mainapp/permissions.py), and are based only on `User.year`:
+All the rules are in [`backend/mainapp/permissions.py`](../backend/mainapp/permissions.py) and depend only on `User.year`.
+[`backend/tests/test_permissions.py`](../backend/tests/test_permissions.py) checks every cell of this table.
 
-- **4th years** can do everything.
-- **3rd years** can do everything, but the marks permissions also check the season's year. The shortlisting table only shows them marks from seasons at least two years old. Changing marks through the API isn't checked the same way.
-- **1st and 2nd years** can read seasons, rounds, panels and candidates' contact details, to call them. They can't see questions, marks or CGs.
+| | 1st and 2nd years | 3rd years | 4th years |
+| --- | --- | --- | --- |
+| Seasons, rounds, panels, candidates, round results | Read | Read and change | Read and change |
+| Candidates' contact details | Yes, to call them | Yes | Yes |
+| CGs | No | Yes | Yes |
+| Sections and questions | No | Read and change | Read and change |
+| Marks and totals | No | Only seasons at least two years old | Yes |
+| Waitlist, information to convey, chat | Read and change | Read and change | Read and change |
+
+- Every check that depends on the object (like a season's year) runs through `get_object()`, so detail requests get 403, never someone else's data.
+- Totals and z-scores (`_marks_obtained`, `normalized_marks`) are read-only for everyone. Only `mainapp/marks.py` changes them.
+- Where a user can't see marks, round results leave the marks out, and the marks table is empty.
 
 Users can't be changed through the API. They come from Channel i, or from `manage.py seed` on your laptop.
 

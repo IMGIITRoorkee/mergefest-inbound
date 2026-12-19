@@ -13,9 +13,13 @@ class SectionalMarksSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sectional_Marks
         fields = "__all__"
+        # mainapp.marks.recalculate works this out.
+        read_only_fields = ["normalized_marks"]
 
 
 class SectionalMarksDefaultSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sectional_Marks
         fields = "__all__"
+        # mainapp.marks.recalculate works this out.
+        read_only_fields = ["normalized_marks"]

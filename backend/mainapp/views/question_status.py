@@ -10,7 +10,7 @@ from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from mainapp.serializers import SectionDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from mainapp.permissions import FullAccessQuestionMarksPermission
+from mainapp.permissions import MarksPermission, with_visible_marks
 from rest_framework.permissions import IsAuthenticated
 from mainapp.serializers import QuestionStatusDefaultSerializer
 from rest_framework.decorators import action
@@ -25,11 +25,20 @@ from mainapp.marks import recalculate
 
 class QuestionStatusViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
-    queryset = Question_Status.objects.all()
-    ordering_fields = ["question", "student", "marks", "normalized_marks", "is_checked"]
-    filterset_fields = ["question", "student", "marks", "normalized_marks", "is_checked"]
+    queryset = Question_Status.objects.select_related("question__section__round__season")
+    ordering_fields = ["question", "student", "marks", "normalized_marks"]
+    filterset_fields = ["question", "student", "marks", "normalized_marks"]
     ordering = ["marks"]
-    permission_classes = [FullAccessQuestionMarksPermission, IsAuthenticated]
+    permission_classes = [MarksPermission]
+
+    def season_of(self, obj):
+        return obj.question.section.round.season
+
+    def get_queryset(self):
+        if self.detail:
+            # get_object() checks each object, so a 3rd year gets 403 rather than 404.
+            return self.queryset
+        return with_visible_marks(self.request.user, self.queryset, "question__section__round__season")
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -39,7 +48,7 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
         return QuestionStatusDefaultSerializer
 
     def update(self, request, pk, *args, **kwargs):
-        object = Question_Status.objects.select_related("question__section").get(pk=pk)
+        object = self.get_object()
         serializer = QuestionStatusDefaultSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():
@@ -57,7 +66,7 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
         Serializer = get_serializer_class(self)
         valid_pks = []
         for object in objects:
-            if FullAccessQuestionMarksPermission.has_object_permission(self, request, object):
+            if MarksPermission().has_object_permission(self, request, object):
                 valid_pks.append(object.pk)
         filtered_objects = Question_Status.objects.filter(pk__in=valid_pks)
         serializer = Serializer(filtered_objects)
@@ -77,7 +86,7 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
         response = []
         for question in data["questions"]:
             questionId = question["id"]
-            obj = Question_Status.objects.all().filter(student=studentId, question=questionId)
+            obj = self.get_queryset().filter(student=studentId, question=questionId)
             serializer = QuestionStatusSerializer(obj, many=True)
             response.append(serializer.data)
         return Response(response)
@@ -90,7 +99,7 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
         url_name="get_status_by_question",
     )
     def get_status_by_question(self, request, question_id):
-        queryset = Question_Status.objects.filter(question=question_id)
+        queryset = self.get_queryset().filter(question=question_id)
         seraializer = QuestionStatusSerializer(queryset, many=True)
         unchecked = []
         checked = []

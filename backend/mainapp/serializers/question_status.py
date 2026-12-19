@@ -17,3 +17,5 @@ class QuestionStatusDefaultSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question_Status
         fields = "__all__"
+        # mainapp.marks.recalculate works this out.
+        read_only_fields = ["normalized_marks"]

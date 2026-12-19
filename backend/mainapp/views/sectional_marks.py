@@ -5,7 +5,7 @@ from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from mainapp.permissions import FullAccessSectionalMarksPermission
+from mainapp.permissions import MarksPermission, with_visible_marks
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework import status
@@ -16,12 +16,21 @@ from mainapp.marks import recalculate
 
 
 class SectionalMarksViewSet(viewsets.ModelViewSet):
-    queryset = Sectional_Marks.objects.all()
+    queryset = Sectional_Marks.objects.select_related("section__round__season")
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "section", "marks"]
     filterset_fields = ["student", "section", "marks", "section__round"]
     ordering = ["student"]
-    permission_classes = [FullAccessSectionalMarksPermission, IsAuthenticated]
+    permission_classes = [MarksPermission]
+
+    def season_of(self, obj):
+        return obj.section.round.season
+
+    def get_queryset(self):
+        if self.detail:
+            # get_object() checks each object, so a 3rd year gets 403 rather than 404.
+            return self.queryset
+        return with_visible_marks(self.request.user, self.queryset, "section__round__season")
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -35,7 +44,7 @@ class SectionalMarksViewSet(viewsets.ModelViewSet):
         Serializer = get_serializer_class(self)
         valid_pks = []
         for object in objects:
-            if FullAccessSectionalMarksPermission.has_object_permission(self, request, object):
+            if MarksPermission().has_object_permission(self, request, object):
                 valid_pks.append(object.pk)
         filtered_objects = Sectional_Marks.objects.filter(pk__in=valid_pks)
         serializer = Serializer(filtered_objects)
@@ -49,7 +58,7 @@ class SectionalMarksViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, pk, *args, **kwargs):
-        object = Sectional_Marks.objects.select_related("section").get(pk=pk)
+        object = self.get_object()
         serializer = SectionalMarksSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():

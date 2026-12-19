@@ -14,8 +14,8 @@ from mainapp.serializers import QuestionStatusDefaultSerializer
 from mainapp.serializers import SectionDefaultSerializer
 from mainapp.serializers import QuestionDefaultSerializer
 from mainapp.serializers import CandidateDefaultSerializer
-from mainapp.serializers.round_info import RoundInfoJuniorSerializer
-from mainapp.permissions import FullAccessRoundMarksPermission
+from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads, can_see_marks
+from mainapp.models import Round
 
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
@@ -33,24 +33,17 @@ from mainapp.marks import recalculate
 
 
 class RoundInfoViewSet(viewsets.ModelViewSet):
-    queryset = Round_Info.objects.all()
+    queryset = Round_Info.objects.select_related("round__season")
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "round", "panel", "marks_obtained"]
     filterset_fields = ["student", "round", "panel"]
     ordering = ["-_marks_obtained"]
-    permission_classes = [
-        IsAuthenticated,
-    ]
+    permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
-        if self.action == "list" and self.request.user.year > 2:
+        # RoundInfoSerializer leaves out the marks when the user can't see them.
+        if self.action in ("list", "retrieve"):
             return RoundInfoSerializer
-        elif self.action == "retrieve" and self.request.user.year > 2:
-            return RoundInfoSerializer
-        elif self.action == "list" and self.request.user.year < 3:
-            return RoundInfoJuniorSerializer
-        elif self.action == "retrieve" and self.request.user.year < 3:
-            return RoundInfoJuniorSerializer
         return RoundInfoDefaultSerializer
 
     def get(self):
@@ -59,7 +52,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         valid_pks = []  # # storage for keys of valid objects
         # permissions: List[drf_permissions.BasePermission] = self.get_permissions()
         for object in objects:
-            if FullAccessRoundMarksPermission.has_object_permission(self, request, object):
+            if MarksPermission().has_object_permission(request, self, object):
                 valid_pks.append(object.pk)
         filtered_objects = Round_Info.objects.filter(pk__in=valid_pks)
         serializer = Serializer(filtered_objects)
@@ -123,6 +116,12 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         except:
             return Response(status.HTTP_400_BAD_REQUEST)
 
+    def rows_with_visible_marks(self, round_id):
+        """The round's rows, or none if the user can't see this season's marks (the table is then empty)."""
+        rnd = get_object_or_404(Round.objects.select_related("season"), pk=round_id)
+        rows = Round_Info.objects.filter(round=rnd)
+        return rows if can_see_marks(self.request.user, rnd.season) else rows.none()
+
     @action(
         methods=["GET"],
         detail=False,
@@ -133,14 +132,8 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         filter_field = self.request.query_params.get("filter-field")
         percent = int(self.request.query_params.get("percent"))
         finalData = []
-        round_objects = Round_Info.objects.filter(round=round_id).order_by("student")
-
-        valid_pks = []
-        for object in round_objects:
-            if FullAccessRoundMarksPermission.has_object_permission(self, request, object):
-                valid_pks.append(object.pk)
-
-        round_filtered_objects = Round_Info.objects.filter(pk__in=valid_pks)
+        round_filtered_objects = self.rows_with_visible_marks(round_id).order_by("student")
+        valid_pks = round_filtered_objects.values_list("pk", flat=True)
         count = round_filtered_objects.count()
         required_students = math.floor((percent * count) / 100)
         if filter_field == "total_marks":
@@ -150,7 +143,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         else:
             round_pfiltered_objects = round_filtered_objects
 
-        round_data = RoundInfoSerializer(round_pfiltered_objects, many=True)
+        round_data = RoundInfoSerializer(round_pfiltered_objects, many=True, context={"request": request})
         for round in round_data.data:
             section_data = {}
             sectional_marks = Sectional_Marks.objects.filter(
@@ -209,14 +202,8 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     )
     def get_projects_by_round(self, request, round_id):
         finalData = []
-        round_objects = Round_Info.objects.filter(round=round_id)
-        valid_pks = []
-        for object in round_objects:
-            if FullAccessRoundMarksPermission.has_object_permission(self, request, object):
-                valid_pks.append(object.pk)
-
-        round_filtered_objects = Round_Info.objects.filter(pk__in=valid_pks)
-        round_data = RoundInfoSerializer(round_filtered_objects, many=True)
+        round_filtered_objects = self.rows_with_visible_marks(round_id)
+        round_data = RoundInfoSerializer(round_filtered_objects, many=True, context={"request": request})
         for round in round_data.data:
             section_data = {}
             sectional_marks = Sectional_Marks.objects.filter(
@@ -238,7 +225,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         return Response(finalData)
 
     def update(self, request, pk, *args, **kwargs):
-        object = Round_Info.objects.get(pk=pk)
+        object = self.get_object()
         serializer = RoundInfoDefaultSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():

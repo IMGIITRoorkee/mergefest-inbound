@@ -1,68 +1,72 @@
-from rest_framework import permissions
-from rest_framework.permissions import SAFE_METHODS
+"""Who can do what. It all depends on the user's year: docs/how-it-works.md has the full table."""
+
 from datetime import date
 
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-class FullAccessSectionalMarksPermission(permissions.BasePermission):
+FOURTH_YEAR = "4th year"
+THIRD_YEAR = "3rd year"
+JUNIOR = "1st or 2nd year"
+
+
+def role(user):
+    """The user's role, or None when logged out."""
+    if not user.is_authenticated:
+        return None
+    if user.year >= 4:
+        return FOURTH_YEAR
+    if user.year == 3:
+        return THIRD_YEAR
+    return JUNIOR
+
+
+def is_senior(user):
+    return role(user) in (THIRD_YEAR, FOURTH_YEAR)
+
+
+def oldest_season_hidden_from_3rd_years():
+    """3rd years see marks only from seasons at least two years old."""
+    return date.today().year - 1
+
+
+def can_see_marks(user, season):
+    if role(user) == FOURTH_YEAR:
+        return True
+    if role(user) == THIRD_YEAR:
+        return season.session < oldest_season_hidden_from_3rd_years()
+    return False
+
+
+def with_visible_marks(user, queryset, season):
+    """Filter a queryset to the rows whose marks the user can see. `season` is the lookup path to the season."""
+    if role(user) == FOURTH_YEAR:
+        return queryset
+    if role(user) == THIRD_YEAR:
+        return queryset.filter(**{f"{season}__session__lt": oldest_season_hidden_from_3rd_years()})
+    return queryset.none()
+
+
+class SeniorsOnly(BasePermission):
+    """3rd and 4th years only."""
+
     def has_permission(self, request, view):
-        is_allowed = request.user.year > 2
-        return is_allowed
+        return is_senior(request.user)
+
+
+class SeniorsChangeEveryoneReads(BasePermission):
+    """Any logged-in member can read; only 3rd and 4th years can change anything."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return role(request.user) is not None
+        return is_senior(request.user)
+
+
+class MarksPermission(BasePermission):
+    """3rd and 4th years, and for a 3rd year only marks they can see. The view must define season_of(obj)."""
+
+    def has_permission(self, request, view):
+        return is_senior(request.user)
 
     def has_object_permission(self, request, view, obj):
-        if request.user.year == 3:
-            todays_date = date.today()
-            current_year = todays_date.year
-            return obj.section.round.season.session < current_year - 1
-
-        elif request.user.year == 4:
-            return True
-
-        else:
-            return False
-
-
-class FullAccessQuestionMarksPermission(permissions.BasePermission):
-    def has_permission(self, request, view):
-        is_allowed = request.user.year > 2
-        return is_allowed
-
-    def has_object_permission(self, request, view, obj):
-        if request.user.year == 3:
-            todays_date = date.today()
-            current_year = todays_date.year
-            return obj.question.section.round.season.session < current_year - 1
-
-        elif request.user.year == 4:
-            return True
-
-        else:
-            return False
-
-
-class FullAccessRoundMarksPermission(permissions.BasePermission):
-    def has_permission(self, request, view):
-        is_allowed = request.user.year > 2
-        return is_allowed
-
-    def has_object_permission(self, request, obj):
-        if request.user.year == 3:
-            todays_date = date.today()
-            current_year = todays_date.year
-            return obj.round.season.session < current_year - 1
-
-        elif request.user.year == 4:
-            return True
-
-        else:
-            return False
-
-
-class FullAccessPermission(permissions.BasePermission):
-    def has_permission(self, request, view):
-        is_allowed = request.user.year > 2
-        return is_allowed
-
-
-class ReadOnly(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return request.method in SAFE_METHODS
+        return can_see_marks(request.user, view.season_of(obj))

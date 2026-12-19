@@ -8,7 +8,7 @@ from mainapp.serializers import QuestionDefaultSerializer
 from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from mainapp.serializers.round_info import RoundInfoSerializer
-from mainapp.permissions import FullAccessPermission
+from mainapp.permissions import SeniorsOnly
 from mainapp.serializers import QuestionSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
@@ -26,7 +26,7 @@ class SectionViewSet(viewsets.ModelViewSet):
     ordering_fields = ["round", "max_marks", "name", "weightage"]
     filterset_fields = ["round", "max_marks", "name", "weightage"]
     ordering = ["round"]
-    permission_classes = [IsAuthenticated, FullAccessPermission]
+    permission_classes = [SeniorsOnly]
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -54,7 +54,7 @@ class SectionViewSet(viewsets.ModelViewSet):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, pk, *args, **kwargs):
-        instance = Section.objects.get(pk=pk)
+        instance = self.get_object()
         serializer = SectionDefaultSerializer(instance)
         instance.delete()
         recalculate(serializer.data["round"])

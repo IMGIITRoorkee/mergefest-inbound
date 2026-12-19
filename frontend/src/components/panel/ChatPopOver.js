@@ -11,6 +11,8 @@ import { useDispatch, useSelector } from "react-redux";
 import BackendClient from "../../BackendClient";
 import getChats from "../../requests/getChats";
 import themes from "../../theme";
+import useSocket from "../../hooks/useSocket";
+import { channels, readChat } from "../../hooks/socketEvents";
 
 export default function ChatPopOver(props) {
   const theme = useSelector((state) => state.theme.theme);
@@ -22,14 +24,10 @@ export default function ChatPopOver(props) {
       setChats(res.data);
     });
   }, []);
-  props.ws.onmessage = (event) => {
-    let newobj = JSON.parse(event.data);
-    let newobj2 = JSON.parse(newobj.data.message);
-    let sender = JSON.parse(newobj2.sender);
-    newobj2.sender = sender;
-    let newchats = [newobj2, ...chats];
-    setChats(newchats);
-  };
+  const send = useSocket(channels.chat(props.panel), (data) => {
+    const chat = readChat(data);
+    if (chat) setChats((chats) => [chat, ...chats]);
+  });
   const handleClose = () => {
     props.setAnchorEl(null);
   };
@@ -45,8 +43,7 @@ export default function ChatPopOver(props) {
     console.log(data);
     let final_data = { ...data, sender: user, panel: props.panel };
     console.log(final_data);
-    let json_data = JSON.stringify(final_data);
-    props.ws.send(json_data);
+    send(final_data);
     reset();
   };
   return (
@@ -130,8 +127,9 @@ export default function ChatPopOver(props) {
 
                       inputLabel: {
                         style: { color: themes[theme].secondary.main },
-                      }
-                    }}></TextField>
+                      },
+                    }}
+                  ></TextField>
                 </FormControl>
               )}
             />

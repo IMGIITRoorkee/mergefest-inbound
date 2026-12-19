@@ -14,15 +14,14 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.37.0",
-    "react-redux": "^8.0.4",
-    "websocket": "^1.0.34"
+    "react-redux": "^8.0.4"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint --max-warnings 85 src"
+    "lint": "eslint --max-warnings 83 src"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

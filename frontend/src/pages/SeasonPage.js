@@ -8,15 +8,12 @@ import getSeasonCandidateList from "../requests/getSeasonCandidateList";
 import getUserList from "../requests/getUserList";
 import { changeSeasonValue } from "../features/seasonSlice";
 import { changeRoundValue } from "../features/roundTabSlice";
-import { WEBSOCKET_HOST } from "../constants";
 import "./styles/season.css";
 
 export default function SeasonPage() {
   const dispatch = useDispatch();
   let params = new URLSearchParams(window.location.search);
   const id = params.get("sid");
-  const ws = new WebSocket(`${WEBSOCKET_HOST}anchor/`);
-  //const ws = new WebSocket(`ws://localhost:8000/anchor/`);
   useEffect(() => {
     CheckLogin(dispatch);
     const request = getRoundList();
@@ -29,5 +26,5 @@ export default function SeasonPage() {
     changeRoundValue(0);
   }, [id, dispatch]);
 
-  return <Drawer content={<SeasonContent ws={ws} />} />;
+  return <Drawer content={<SeasonContent />} />;
 }

@@ -14,7 +14,8 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - The frontend reads the backend's address from `VITE_*` variables (`frontend/.env.example`), and builds again (it imported a `WEBSOCKET_HOST` that no longer existed).
 - The frontend runs on Vite instead of Create React App, which is no longer maintained: `npm run dev` starts it, and `npm test` runs its tests with Vitest. ESLint keeps Create React App's rules, so the warnings are the same.
 - MUI 5 to 9 and MUI X DataGrid 5 to 9. Grids save edits through `processRowUpdate` and read the new selection shape, with helpers in `frontend/src/components/grid.js`.
-- Removed the unused `socket.io-client`, `ws`, `react-use-websocket` and `web-vitals` packages.
+- Removed the unused `socket.io-client`, `ws`, `react-use-websocket`, `websocket` and `web-vitals` packages.
+- Live updates go through one `useSocket` hook, which closes its socket when you leave the page. Pages used to open a new socket on every render and never close them. The panel room's chat and panel updates work again: their addresses were wrong.
 - The backend no longer prints debug output, including candidates' CSV rows and Channel i user data. It logs through Django's `LOGGING` instead (`LOG_LEVEL` in `backend/.env.example`), and ruff's `T20` rule stops new `print()` calls.
 - Marking an answer no longer fails with a server error when other answers in its section are unmarked. Unmarked means NULL everywhere: totals skip unmarked answers, and a section or round with nothing marked has no total or z-score instead of 0.
 - Totals and z-scores are worked out in one place, `mainapp/marks.py`, in one transaction. Marking one answer takes 9 queries instead of about 200, and reading the marks table no longer writes to the database. Deleting a question, adding a candidate and typing marks into an interview section now update the totals straight away.

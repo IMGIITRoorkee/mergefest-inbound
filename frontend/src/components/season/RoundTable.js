@@ -29,6 +29,8 @@ import AddIcon from "@mui/icons-material/Add";
 import ConfirmDelete from "../ConfirmDelete";
 import { useNavigate } from "react-router-dom";
 import { commitCellEdits, firstPage, selectedRows } from "../grid";
+import useSocket from "../../hooks/useSocket";
+import { channels } from "../../hooks/socketEvents";
 const columns1 = [
   {
     field: "id",
@@ -93,17 +95,11 @@ export default function RoundTable(props) {
   const rounds = roundData.filter((round) => {
     return round.id === roundId;
   });
-  props.ws.onopen = (event) => {
-    // console.log("connected");
-    props.ws.send(JSON.stringify({ message: "hiiiiiiiiiii" }));
-  };
-  props.ws.onclose = (event) => {
-    // console.log("disconnected");
-  };
-  props.ws.onmessage = (event) => {
+  // Someone changed a mark: reload the round.
+  useSocket(channels.season, () => {
     const round_request = getRoundCandidateList();
     round_request(dispatch, roundId, 4, "", 100);
-  };
+  });
   const round = rounds[0];
   React.useEffect(() => {
     if (round.type === "P" && user.year > 2) {

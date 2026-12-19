@@ -11,6 +11,8 @@ import PanelModal from "./PanelModal";
 import getRoundList from "../../requests/getRoundList";
 import { setRoundData } from "../../features/panelModalSlice";
 import BackendClient from "../../BackendClient";
+import useSocket from "../../hooks/useSocket";
+import { channels, readPanelEvent } from "../../hooks/socketEvents";
 
 const PanelList = (props) => {
   const seasonValue = useSelector((state) => state.season.value);
@@ -21,20 +23,18 @@ const PanelList = (props) => {
   const dispatch = useDispatch();
   const request = getPanelList();
 
-  props.ws.onmessage = async (event) => {
-    let event_data_object = JSON.parse(event.data);
-    console.log(event.data, "panelws");
-    if (event_data_object.data.message == "Panel Info Changed") {
+  useSocket(channels.panels, async (data) => {
+    if (readPanelEvent(data).kind === "panel") {
       request(dispatch, seasonValue);
     } else {
       let RoundData = await BackendClient.get(
-        "round_candidates/?student=" + student
+        "round_candidates/?student=" + student,
       ).then((res) => {
         return res.data;
       });
       dispatch(setRoundData(RoundData));
     }
-  };
+  });
   useEffect(() => {
     request(dispatch, seasonValue);
     const request2 = getRoundList();
@@ -47,8 +47,9 @@ const PanelList = (props) => {
         display: "flex",
         flexWrap: "wrap",
         width: "70%",
-        boxSizing: "border-box"
-      }}>
+        boxSizing: "border-box",
+      }}
+    >
       {isLoading ? (
         <CircularProgress />
       ) : (

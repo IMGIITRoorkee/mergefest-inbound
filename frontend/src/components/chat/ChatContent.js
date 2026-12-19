@@ -6,6 +6,8 @@ import { useEffect } from "react";
 import getChats from "../../requests/getChats";
 import { setChatData } from "../../features/chatSlice";
 import themes from "../../theme";
+import useSocket from "../../hooks/useSocket";
+import { channels, readChat } from "../../hooks/socketEvents";
 
 export default function ChatContent(props) {
   const user = useSelector((state) => state.user.username);
@@ -13,14 +15,10 @@ export default function ChatContent(props) {
 
   const dispatch = useDispatch();
   const chats = useSelector((state) => state.chat.chatData);
-  props.ws.onmessage = (event) => {
-    let newobj = JSON.parse(event.data);
-    let newobj2 = JSON.parse(newobj.data.message);
-    let sender = JSON.parse(newobj2.sender);
-    newobj2.sender = sender;
-    let newchats = [newobj2, ...chats];
-    dispatch(setChatData(newchats));
-  };
+  const send = useSocket(channels.chat(0), (data) => {
+    const chat = readChat(data);
+    if (chat) dispatch(setChatData([chat, ...chats]));
+  });
 
   useEffect(() => {
     const request = getChats();
@@ -39,8 +37,7 @@ export default function ChatContent(props) {
 
   const onSubmit = (data) => {
     data = { ...data, sender: user };
-    let json_data = JSON.stringify(data);
-    props.ws.send(json_data);
+    send(data);
     reset();
   };
   return (

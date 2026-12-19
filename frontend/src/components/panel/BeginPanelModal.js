@@ -23,6 +23,8 @@ import {
 import { useEffect, useState } from "react";
 import getRoundList from "../../requests/getRoundList";
 import { resetTimer } from "../../features/panelModalSlice";
+import useSocket from "../../hooks/useSocket";
+import { channels, readPanelEvent } from "../../hooks/socketEvents";
 
 export default function BeginPanelModal(props) {
   const rounds_request = getRoundList();
@@ -34,13 +36,14 @@ export default function BeginPanelModal(props) {
   useEffect(() => {
     rounds_request(dispatch, props.season_id);
   }, []);
-  props.ws.onmessage = async (event) => {
-    let event_data_object = JSON.parse(event.data);
-    if (event_data_object.data.panel == props.id) {
+  // Another member changed this panel: show its current round and candidate.
+  useSocket(channels.panels, (data) => {
+    const event = readPanelEvent(data);
+    if (event.kind === "panel" && event.panel == props.id) {
       BackendClient.get("panels/" + props.id + "/").then((res1) => {
         setValue("round", res1.data.current_round.id);
         BackendClient.get(
-          "round_candidates/?round=" + res1.data.current_round.id
+          "round_candidates/?round=" + res1.data.current_round.id,
         ).then((res) => {
           let List = [];
           for (let x in res.data) {
@@ -51,7 +54,7 @@ export default function BeginPanelModal(props) {
         });
       });
     }
-  };
+  });
   const handleClose = () => {
     props.setOpen(false);
   };
@@ -60,13 +63,13 @@ export default function BeginPanelModal(props) {
     dispatch(setStudent(data.student));
     dispatch(setRound(data.round));
     let StudentData = await BackendClient.get(
-      "candidates/" + data.student + "/"
+      "candidates/" + data.student + "/",
     ).then((res) => {
       return res.data;
     });
     dispatch(setStudentData(StudentData));
     let RoundData = await BackendClient.get(
-      "round_candidates/?student=" + data.student
+      "round_candidates/?student=" + data.student,
     ).then((res) => {
       return res.data;
     });
@@ -75,13 +78,13 @@ export default function BeginPanelModal(props) {
       "sectional_marks/?section__round=" +
         data.round +
         "&student=" +
-        data.student
+        data.student,
     ).then((res) => {
       return res.data;
     });
     dispatch(setSectionData(sectionData));
     let marksData = await BackendClient.get(
-      "round_candidates/get_projects_by_round/" + data.round + "/"
+      "round_candidates/get_projects_by_round/" + data.round + "/",
     ).then((res) => {
       return res.data;
     });
@@ -109,7 +112,7 @@ export default function BeginPanelModal(props) {
     BackendClient.get("panels/" + props.id + "/").then((res1) => {
       setValue("round", res1.data.current_round.id);
       BackendClient.get(
-        "round_candidates/?round=" + res1.data.current_round.id
+        "round_candidates/?round=" + res1.data.current_round.id,
       ).then((res) => {
         let List = [];
         for (let x in res.data) {
@@ -160,7 +163,7 @@ export default function BeginPanelModal(props) {
                     onChange={async (event) => {
                       field.onChange(event);
                       let data = await BackendClient.get(
-                        "round_candidates/?round=" + event.target.value
+                        "round_candidates/?round=" + event.target.value,
                       ).then((res) => {
                         return res.data;
                       });
@@ -177,8 +180,9 @@ export default function BeginPanelModal(props) {
 
                       inputLabel: {
                         style: { color: themes[theme].secondary.main },
-                      }
-                    }}>
+                      },
+                    }}
+                  >
                     {rounds.map((round, id) => {
                       if (round.name != null) {
                         return (
@@ -222,8 +226,9 @@ export default function BeginPanelModal(props) {
 
                       inputLabel: {
                         style: { color: themes[theme].secondary.main },
-                      }
-                    }}>
+                      },
+                    }}
+                  >
                     {studentList.map((student, id) => {
                       if (student.name != null) {
                         return (

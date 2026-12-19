@@ -10,7 +10,7 @@ export default function PanelsContent(props) {
     <Box>
       <SeasonList></SeasonList>
       <Box sx={{ display: "flex" }}>
-        <PanelList ws={props.ws}></PanelList>
+        <PanelList></PanelList>
         <Waitlist></Waitlist>
       </Box>
     </Box>

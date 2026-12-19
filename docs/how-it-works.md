@@ -84,6 +84,8 @@ The frontend opens websockets to `/ws/`, routed in [`backend/Inbound/asgi.py`](.
 | `/ws/panelws/` | Tells the panels pages that a panel changed |
 | `/ws/chat/<room>/` | Chat. Room `0` is everyone, otherwise a panel's id |
 
+In the frontend, every component listens through one hook, `useSocket(channel, onMessage)` in [`frontend/src/hooks/useSocket.js`](../frontend/src/hooks/useSocket.js). It opens the socket when the component mounts, closes it when the component unmounts, and returns a `send` function. The channel names and functions that read each kind of message are in [`socketEvents.js`](../frontend/src/hooks/socketEvents.js). Never call `new WebSocket` in a component.
+
 Only logged-in users can connect. On your laptop, messages go through an in-memory channel layer inside `runserver`. On a server with more than one process, set `REDIS_URL`.
 
 ## Logging in

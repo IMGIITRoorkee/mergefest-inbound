@@ -15,6 +15,7 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - The frontend runs on Vite instead of Create React App, which is no longer maintained: `npm run dev` starts it, and `npm test` runs its tests with Vitest. ESLint keeps Create React App's rules, so the warnings are the same.
 - MUI 5 to 9 and MUI X DataGrid 5 to 9. Grids save edits through `processRowUpdate` and read the new selection shape, with helpers in `frontend/src/components/grid.js`.
 - Removed the unused `socket.io-client`, `ws`, `react-use-websocket`, `websocket` and `web-vitals` packages.
+- RTK Query for fetching data, in `frontend/src/services/api.js`. The Home page and the sidebar load and change seasons through it.
 - Live updates go through one `useSocket` hook, which closes its socket when you leave the page. Pages used to open a new socket on every render and never close them. The panel room's chat and panel updates work again: their addresses were wrong.
 - The backend no longer prints debug output, including candidates' CSV rows and Channel i user data. It logs through Django's `LOGGING` instead (`LOG_LEVEL` in `backend/.env.example`), and ruff's `T20` rule stops new `print()` calls.
 - Marking an answer no longer fails with a server error when other answers in its section are unmarked. Unmarked means NULL everywhere: totals skip unmarked answers, and a section or round with nothing marked has no total or z-score instead of 0.

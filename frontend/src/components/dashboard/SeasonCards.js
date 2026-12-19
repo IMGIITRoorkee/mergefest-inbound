@@ -1,5 +1,6 @@
 import SeasonCard from "./SeasonCard";
 import { useSelector } from "react-redux";
+import { useGetSeasonsQuery } from "../../services/api";
 import { React } from "react";
 import { CircularProgress, Typography } from "@mui/material";
 import AddSeasonCard from "./AddSeasonCard";
@@ -7,8 +8,7 @@ import { Box } from "@mui/material";
 import EditSeasonModal from "./EditSeasonModal";
 
 export default function SeasonCards() {
-  const season = useSelector((state) => state.season.seasonData);
-  const isLoading = useSelector((state) => state.season.isLoading);
+  const { data: season = [], isLoading } = useGetSeasonsQuery();
   const user = useSelector((state) => state.user);
   return (
     <Box sx={{ textAlign: "center" }}>

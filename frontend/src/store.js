@@ -31,6 +31,7 @@ import panelEditModalReducer from "./features/panelEditModalSlice";
 import chatReducer from "./features/chatSlice";
 import addPanelModalReducer from "./features/addPanelModalSlice";
 import themeReducer from "./features/themeSlice";
+import { api } from "./services/api";
 export default configureStore({
   reducer: {
     season: seasonReducer,
@@ -65,5 +66,14 @@ export default configureStore({
     chat: chatReducer,
     panelModal: panelModalReducer,
     theme: themeReducer,
+    [api.reducerPath]: api.reducer,
   },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      // The profile menu keeps its anchor element in the store.
+      serializableCheck: {
+        ignoredPaths: ["profilePopOver.anchorEl"],
+        ignoredActions: ["profilePopOver/setAnchorEl"],
+      },
+    }).concat(api.middleware),
 });

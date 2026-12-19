@@ -16,8 +16,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { setOpen } from "../../features/seasonEditModalSlice";
 import { changeSeasonCard } from "../../features/seasonSlice";
 import { useNavigate } from "react-router-dom";
-import BackendClient from "../../BackendClient";
-import getSeasonList from "../../requests/getSeasonList";
+import { useDeleteSeasonMutation } from "../../services/api";
 import CodeIcon from "@mui/icons-material/Code";
 import DesignServicesIcon from "@mui/icons-material/DesignServices";
 import ConfirmDelete from "../ConfirmDelete";
@@ -27,12 +26,8 @@ export default function SeasonCard(props) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const user = useSelector((state) => state.user);
-  const deleteSeason = (event) => {
-    BackendClient.delete("seasons/" + props.sid + "/").then((res) => {
-      const request = getSeasonList();
-      request(dispatch);
-    });
-  };
+  const [removeSeason] = useDeleteSeasonMutation();
+  const deleteSeason = () => removeSeason(props.sid);
   const [deletePopOverAnchorEl, setDeletePopOverAnchorEl] = useState(null);
   const handleDeleteModalClose = () => {
     setDeletePopOverAnchorEl(null);
@@ -105,7 +100,7 @@ export default function SeasonCard(props) {
                       session: props.session,
                       sid: props.sid,
                       ongoing: props.ongoing,
-                    })
+                    }),
                   );
                 }}
                 color="secondary"

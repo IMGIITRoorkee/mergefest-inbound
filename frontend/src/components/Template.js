@@ -28,7 +28,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import KeyboardTabIcon from "@mui/icons-material/KeyboardTab";
 import ProfilePopover from "./ProfilePopOver";
 import { setAnchorEl } from "../features/profilePopOverSlice";
-import getSeasonList from "../requests/getSeasonList";
+import { useGetSeasonsQuery } from "../services/api";
 import { InitialsAvatar } from "../design/components";
 import { radius, sidebarWidth } from "../design/tokens";
 
@@ -131,14 +131,9 @@ function yearLabel(year) {
 
 // The season the season-wide links open: the one in the URL, else the last one picked, else the newest.
 function useCurrentSeason() {
-  const dispatch = useDispatch();
-  const seasons = useSelector((state) => state.season.seasonData);
+  const { data: seasons = [] } = useGetSeasonsQuery();
   const location = useLocation();
   const fromUrl = new URLSearchParams(location.search).get("sid");
-
-  useEffect(() => {
-    if (!seasons.length) getSeasonList()(dispatch).catch(() => {});
-  }, [seasons.length, dispatch]);
 
   useEffect(() => {
     if (fromUrl) localStorage.setItem(SEASON_KEY, fromUrl);

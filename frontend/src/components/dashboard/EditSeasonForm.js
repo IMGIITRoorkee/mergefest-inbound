@@ -1,14 +1,12 @@
 import { useForm, Controller } from "react-hook-form";
 import Checkbox from "@mui/material/Checkbox";
 import MenuItem from "@mui/material/MenuItem";
-import BackendClient from "../../BackendClient";
 import { TextField } from "@mui/material";
-import { useDispatch, useSelector } from "react-redux";
-import getSeasonList from "../../requests/getSeasonList";
+import { useSelector } from "react-redux";
+import { useUpdateSeasonMutation } from "../../services/api";
 import themes from "../../theme";
 
 export default function EditSeasonForm(props) {
-  const dispatch = useDispatch();
   const seasonCard = useSelector((state) => state.season.seasonCard);
   const theme = useSelector((state) => state.theme.theme);
   const {
@@ -23,13 +21,11 @@ export default function EditSeasonForm(props) {
       name: seasonCard.name,
     },
   });
+  const [updateSeason] = useUpdateSeasonMutation();
   const onSubmit = (data) => {
-    BackendClient.patch("seasons/" + seasonCard.sid + "/", data).then((res) => {
-      const handleClose = props.onClose;
-      handleClose();
-      const request = getSeasonList();
-      request(dispatch);
-    });
+    updateSeason({ id: seasonCard.sid, ...data })
+      .unwrap()
+      .then(() => props.onClose());
   };
   return (
     <div>
@@ -53,8 +49,9 @@ export default function EditSeasonForm(props) {
 
                 inputLabel: {
                   style: { color: themes[theme].secondary.contrastText },
-                }
-              }} />
+                },
+              }}
+            />
           )}
         />
 
@@ -80,8 +77,9 @@ export default function EditSeasonForm(props) {
 
                 inputLabel: {
                   style: { color: themes[theme].secondary.main },
-                }
-              }} />
+                },
+              }}
+            />
           )}
         />
         {errors.session && <div className="error">This field is required</div>}
@@ -107,8 +105,9 @@ export default function EditSeasonForm(props) {
 
                 inputLabel: {
                   style: { color: themes[theme].secondary.main },
-                }
-              }}>
+                },
+              }}
+            >
               <MenuItem value="designer" sx={{ color: "primary.contrastText" }}>
                 design
               </MenuItem>

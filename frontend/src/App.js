@@ -2,28 +2,26 @@ import "./App.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
 import Dashboard from "./pages/dashboard";
-import { ThemeProvider } from "@emotion/react";
-import themes from "./theme";
+import { CssBaseline, ThemeProvider } from "@mui/material";
+import { buildTheme } from "./theme";
 import SeasonPage from "./pages/SeasonPage";
 import Information from "./pages/information";
 import Panels from "./pages/panels";
 import Users from "./pages/users";
 import Chat from "./pages/chat";
-import { createTheme } from "@mui/material";
 import { useSelector } from "react-redux";
 import Assessment from "./pages/assessment";
 import Student from "./pages/Student";
 import PanelPage from "./pages/PanelPage";
+import { useMemo } from "react";
 
 function App() {
   const themeName = useSelector((state) => state.theme.theme);
-  const theme = (theme) =>
-    createTheme({
-      palette: themes[themeName],
-    });
+  const theme = useMemo(() => buildTheme(themeName), [themeName]);
 
   return (
     <ThemeProvider theme={theme}>
+      <CssBaseline />
       <BrowserRouter>
         <Routes>
           <Route path="" element={<Dashboard />} />

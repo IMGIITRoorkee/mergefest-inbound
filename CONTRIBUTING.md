@@ -53,7 +53,7 @@ In another terminal:
 ```sh
 cd frontend
 npm ci
-npm start
+npm run dev
 ```
 
 Then open <http://localhost:3000>, click **Login With Omniport** and pick a user.
@@ -69,7 +69,7 @@ Log in as different years to see what each one sees:
 
 To log out, open <http://localhost:8000/api/logout/>, or use a private window for a second user.
 
-If port 3000 is taken, `npm start` offers another one. The backend only accepts logins from port 3000, so also set `FRONTEND_HOST` and `FRONTEND_ORIGINS` in `backend/.env` (see `.env.example`).
+If port 3000 is taken, `npm run dev` uses the next free one and prints it. The backend only accepts logins from port 3000, so also set `FRONTEND_HOST` and `FRONTEND_ORIGINS` in `backend/.env` (see `.env.example`).
 
 [docs/how-it-works.md](docs/how-it-works.md) explains the data model, how marks are calculated and who can do what. Read it before your first backend issue.
 
@@ -87,6 +87,7 @@ python manage.py makemigrations --check --dry-run
 
 # in frontend/
 npm run lint
+npm test
 npm run build
 ```
 

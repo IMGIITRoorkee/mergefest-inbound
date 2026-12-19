@@ -76,11 +76,11 @@ jobs:
         # Fails if there are more warnings than the limit in package.json. Lower the limit when you fix some.
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
-        env:
-          # Warnings are checked by the lint step above.
-          CI: false
 
   secrets:
     # Inbound's old repos leaked real keys in a committed .env. Never again.

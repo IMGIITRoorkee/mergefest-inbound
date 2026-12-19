@@ -2,6 +2,7 @@ import React from "react";
 import { Button } from "@mui/material";
 import { Avatar } from "@mui/material";
 import { BACKEND_HOST } from "../../constants";
+import omniportLogo from "../../assets/op_logo.png";
 
 function LoginRequest() {
   window.location.href = `${BACKEND_HOST}send_token_request`;
@@ -20,7 +21,7 @@ export default function LoginButton() {
       color="secondary"
       size="large"
       startIcon={
-        <Avatar src={require("../../assets/op_logo.png")} variant="square" />
+        <Avatar src={omniportLogo} variant="square" />
       }
       onClick={LoginRequest}
     >

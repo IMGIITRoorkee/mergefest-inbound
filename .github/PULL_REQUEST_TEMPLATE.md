@@ -32,7 +32,7 @@ Tested on:
 ## Checklist
 
 - [ ] This PR closes exactly one issue, and I'm assigned to it
-- [ ] The checks in CONTRIBUTING.md pass locally: `pytest`, `ruff check .` and `ruff format .` in `backend/`, `npm run lint` and `npm run build` in `frontend/`
+- [ ] The checks in CONTRIBUTING.md pass locally: `pytest`, `ruff check .` and `ruff format .` in `backend/`, `npm run lint`, `npm test` and `npm run build` in `frontend/`
 - [ ] Added or updated tests if backend behaviour changed
 - [ ] I've read [CONTRIBUTING.md](https://github.com/IMGIITRoorkee/mergefest-inbound/blob/main/CONTRIBUTING.md) and filled in every section above
 - [ ] Screenshots, recordings and test data use only seeded or made-up data

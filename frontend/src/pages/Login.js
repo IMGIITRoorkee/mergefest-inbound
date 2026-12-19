@@ -6,6 +6,7 @@ import themes from "../theme";
 import { Button } from "@mui/material";
 import { changeTheme } from "../features/themeSlice";
 import WbSunnyIcon from "@mui/icons-material/WbSunny";
+import loginBackground from "../assets/login_background3.png";
 
 export default function Login() {
   const theme = useSelector((state) => state.theme.theme);
@@ -27,7 +28,7 @@ export default function Login() {
         }}
       >
         <img
-          src={require("../assets/login_background3.png")}
+          src={loginBackground}
           style={{ width: "80%", height: "50%", alignSelf: "center" }}
           alt="background"
         />

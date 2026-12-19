@@ -11,5 +11,7 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - Websockets accept logged-in users only, and a chat message's sender is whoever is logged in, not whoever the message says.
 - Users can no longer be changed through the API, so nobody can edit their own year.
 - A season's default year is the current year, not the year the server started.
-- The frontend reads the backend's address from `REACT_APP_*` variables (`frontend/.env.example`), and builds again (it imported a `WEBSOCKET_HOST` that no longer existed).
+- The frontend reads the backend's address from `VITE_*` variables (`frontend/.env.example`), and builds again (it imported a `WEBSOCKET_HOST` that no longer existed).
+- The frontend runs on Vite instead of Create React App, which is no longer maintained: `npm run dev` starts it, and `npm test` runs its tests with Vitest. ESLint keeps Create React App's rules, so the warnings are the same.
+- Removed the unused `socket.io-client`, `ws`, `react-use-websocket` and `web-vitals` packages.
 - Tests, CI, ruff, a contributing guide and docs.

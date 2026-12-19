@@ -27,7 +27,7 @@ Everything here runs on your laptop with made-up data. You don't need Channel i,
 | Folder | What it is |
 | --- | --- |
 | [`backend/`](backend) | Django 5.2, Django REST Framework and Channels. The `mainapp` app has the models, the JSON API under `/api/` and the websockets under `/ws/` |
-| [`frontend/`](frontend) | React 18 with MUI and Redux Toolkit, built with Create React App |
+| [`frontend/`](frontend) | React 18 with MUI and Redux Toolkit, built with Vite |
 | [`docs/`](docs) | [How Inbound works](docs/how-it-works.md): the data model, how marks flow, and who can do what |
 
 ## Run it
@@ -46,7 +46,7 @@ python manage.py runserver
 # terminal 2
 cd frontend
 npm ci
-npm start
+npm run dev
 ```
 
 Open <http://localhost:3000>, click **Login With Omniport** and pick anyone from the list. The list only appears on your laptop.

@@ -42,14 +42,15 @@ erDiagram
 
 When a candidate is added to a round (`POST /api/round_candidates/`), the backend creates one `Sectional_Marks` row per section and one `Question_Status` row per question, all empty. Adding a section or question later adds rows for everyone already in the round.
 
-When someone changes a question's marks (`PATCH /api/marks/<id>/`), `QuestionStatusViewSet.update` recalculates, in order:
+Section totals, round totals and their z-scores are worked out in one place: `recalculate(round)` in [`backend/mainapp/marks.py`](../backend/mainapp/marks.py).
+It runs in one transaction and takes a handful of queries however big the round is.
+Every request that changes marks calls it: changing a question's marks (`PATCH /api/marks/<id>/`) or a section's marks, adding or removing a question, section or candidate, and moving candidates between rounds.
+Reading marks never writes to the database.
 
-1. that candidate's section total (`Sectional_Marks.sectional_marks`)
-2. the normalised marks of everyone in that section (`Sectional_Marks.normalize`)
-3. that candidate's round total (`Round_Info.marks_obtained`)
-4. the normalised marks of everyone in the round (`Round_Info.normalize`)
-
-Normalised marks are z-scores: (marks − mean) ÷ standard deviation, among candidates who have marks. These calculations are `@property` getters that save to the database, so reading them changes data.
+- A section with questions adds up its questions. A section without questions (interviews, projects) keeps the marks typed into it.
+- A round adds up its sections.
+- Unmarked is `NULL` everywhere, never 0. Totals skip unmarked answers, and if nothing is marked, the total is `NULL` too.
+- Normalised marks are z-scores: (marks − mean) ÷ standard deviation, among the candidates who have marks. Unmarked candidates have none.
 
 The shortlisting table comes from `GET /api/round_candidates/get_marks_by_round/<round>/?percent=50&filter-field=total_marks`. Its columns come from `GET /api/sections/get_section_groups/<round>/`.
 

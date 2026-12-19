@@ -17,6 +17,7 @@ from mainapp.serializers import SectionDefaultSerializer
 from rest_framework.decorators import action
 from rest_framework import status
 from rest_framework.response import Response
+from mainapp.marks import recalculate
 
 
 class SectionViewSet(viewsets.ModelViewSet):
@@ -56,12 +57,7 @@ class SectionViewSet(viewsets.ModelViewSet):
         instance = Section.objects.get(pk=pk)
         serializer = SectionDefaultSerializer(instance)
         instance.delete()
-        section_marks_objects = Sectional_Marks.objects.filter(section__round=serializer.data["round"])
-        round_info_objects = Round_Info.objects.filter(round=serializer.data["round"])
-        for section_marks_object in section_marks_objects:
-            section_marks_object.sectional_marks
-        for round_info_object in round_info_objects:
-            round_info_object.marks_obtained
+        recalculate(serializer.data["round"])
 
         return Response({"msg": "successfully deleted"})
 

@@ -16,4 +16,5 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - Removed the unused `socket.io-client`, `ws`, `react-use-websocket` and `web-vitals` packages.
 - The backend no longer prints debug output, including candidates' CSV rows and Channel i user data. It logs through Django's `LOGGING` instead (`LOG_LEVEL` in `backend/.env.example`), and ruff's `T20` rule stops new `print()` calls.
 - Marking an answer no longer fails with a server error when other answers in its section are unmarked. Unmarked means NULL everywhere: totals skip unmarked answers, and a section or round with nothing marked has no total or z-score instead of 0.
+- Totals and z-scores are worked out in one place, `mainapp/marks.py`, in one transaction. Marking one answer takes 9 queries instead of about 200, and reading the marks table no longer writes to the database. Deleting a question, adding a candidate and typing marks into an interview section now update the totals straight away.
 - Tests, CI, ruff, a contributing guide and docs.

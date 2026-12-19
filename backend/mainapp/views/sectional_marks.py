@@ -12,6 +12,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
+from mainapp.marks import recalculate
 
 
 class SectionalMarksViewSet(viewsets.ModelViewSet):
@@ -48,12 +49,13 @@ class SectionalMarksViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, pk, *args, **kwargs):
-        object = Sectional_Marks.objects.get(pk=pk)
+        object = Sectional_Marks.objects.select_related("section").get(pk=pk)
         serializer = SectionalMarksSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():
             serializer.save()
         else:
             return Response("wrong parameters")
+        recalculate(object.section.round_id)
 
         return Response(serializer.data)

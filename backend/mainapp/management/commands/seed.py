@@ -15,6 +15,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from mainapp.marks import recalculate
 from mainapp.models import (
     Candidate,
     Chats,
@@ -391,13 +392,7 @@ class Command(BaseCommand):
                 total += section_total or 0
             info._marks_obtained = None if unchecked else total
             info.save()
-        self.normalize(rnd)
-
-    def normalize(self, rnd):
-        for marks in Sectional_Marks.objects.filter(section__round=rnd):
-            marks.normalize
-        for info in Round_Info.objects.filter(round=rnd):
-            info.normalize
+        recalculate(rnd.id)
 
     def top(self, rnd, count):
         infos = Round_Info.objects.filter(round=rnd, _marks_obtained__isnull=False).order_by(

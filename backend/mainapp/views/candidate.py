@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework import status
 import io
 import pandas
+from mainapp.marks import recalculate
 
 
 class CandidiateViewSet(viewsets.ModelViewSet):
@@ -37,6 +38,13 @@ class CandidiateViewSet(viewsets.ModelViewSet):
             if self.action == "retrieve":
                 return CandidateContactSerializer
             return CandidateDefaultSerializer
+
+    def perform_destroy(self, instance):
+        round_ids = list(instance.round_student_info.values_list("round", flat=True))
+        instance.delete()
+        # The other candidates' z-scores in those rounds change without this one.
+        for round_id in round_ids:
+            recalculate(round_id)
 
     @action(methods=["POST"], detail=False, url_name="upload_data_through_file/")
     def upload_data_through_file(self, request, *args, **kwargs):

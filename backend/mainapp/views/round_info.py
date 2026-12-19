@@ -29,6 +29,7 @@ import rest_framework.permissions as drf_permissions
 import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
+from mainapp.marks import recalculate
 
 
 class RoundInfoViewSet(viewsets.ModelViewSet):
@@ -89,6 +90,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
                         )
                         if question_status_serializer.is_valid():
                             question_status_serializer.save()
+                recalculate(request.data["round"])
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -115,6 +117,8 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
                         )
                         if question_status_serializer.is_valid():
                             question_status_serializer.save()
+            for round_id in {data["round"] for data in request.data}:
+                recalculate(round_id)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         except:
             return Response(status.HTTP_400_BAD_REQUEST)
@@ -133,7 +137,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
 
         valid_pks = []
         for object in round_objects:
-            object.marks_obtained
             if FullAccessRoundMarksPermission.has_object_permission(self, request, object):
                 valid_pks.append(object.pk)
 
@@ -209,7 +212,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         round_objects = Round_Info.objects.filter(round=round_id)
         valid_pks = []
         for object in round_objects:
-            object.marks_obtained
             if FullAccessRoundMarksPermission.has_object_permission(self, request, object):
                 valid_pks.append(object.pk)
 
@@ -261,5 +263,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         sectional_marks_objects.delete()
         question_status_objects.delete()
         instance.delete()
+        recalculate(round_id)
 
         return Response(data="successfully deleted")

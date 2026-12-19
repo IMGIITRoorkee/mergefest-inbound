@@ -15,6 +15,7 @@ from mainapp.serializers import QuestionDefaultSerializer
 from rest_framework.decorators import action
 from rest_framework import status
 from rest_framework.response import Response
+from mainapp.marks import recalculate
 
 
 class QuestionViewSet(viewsets.ModelViewSet):
@@ -33,15 +34,10 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return QuestionDefaultSerializer
 
     def destroy(self, request, pk, *args, **kwargs):
-        instance = Question.objects.get(pk=pk)
-        serializer = QuestionSerializer(instance)
+        instance = Question.objects.select_related("section").get(pk=pk)
+        round_id = instance.section.round_id
         instance.delete()
-        section_marks_objects = Sectional_Marks.objects.filter(section_=serializer.data["section"]["id"])
-        round_info_objects = Round_Info.objects.filter(round=serializer.data["section"]["round"]["id"])
-        for section_marks_object in section_marks_objects:
-            section_marks_object.sectional_marks
-        for round_info_object in round_info_objects:
-            round_info_object.marks_obtained
+        recalculate(round_id)
 
         return Response({"msg": "successfully deleted"})
 
@@ -60,6 +56,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
                 )
                 if question_marks_serializer.is_valid():
                     question_marks_serializer.save()
+            recalculate(instance.section.round_id)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

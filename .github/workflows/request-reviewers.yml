@@ -20,7 +20,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          REVIEWERS: ""  # TODO before launch: space-separated GitHub usernames
+          REVIEWERS: "rtb-12 sommye-ctr stutijain2006"  # space-separated GitHub usernames
         run: |
           for reviewer in $REVIEWERS; do
             [ "$reviewer" = "$AUTHOR" ] && continue

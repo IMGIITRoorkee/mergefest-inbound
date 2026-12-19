@@ -45,7 +45,6 @@ class FullAccessRoundMarksPermission(permissions.BasePermission):
         return is_allowed
 
     def has_object_permission(self, request, obj):
-        print("hii")
         if request.user.year == 3:
             todays_date = date.today()
             current_year = todays_date.year

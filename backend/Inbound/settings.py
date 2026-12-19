@@ -141,6 +141,15 @@ STATIC_ROOT = BASE_DIR / "static_backend"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTHENTICATION_BACKENDS = ("django.contrib.auth.backends.ModelBackend",)
 
+# Log to the terminal. Use logging.getLogger(__name__), never print(), and never log candidates' details.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "{levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": config("LOG_LEVEL", default="INFO")},
+}
+
 FRONTEND_ORIGINS = config(
     "FRONTEND_ORIGINS", default="http://localhost:3000,http://127.0.0.1:3000", cast=Csv()
 )

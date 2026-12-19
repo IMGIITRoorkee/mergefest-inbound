@@ -10,20 +10,13 @@ from mainapp.serializers import UserNameSerializer
 
 @database_sync_to_async
 def return_validated_serializer(data):
-    print("kklllllllll")
-    print(data)
-    print("hii13")
     serializer = ChatsDefaultSerializer(data=data)
-    print("hii5")
     if serializer.is_valid():
-        print("hii6")
         serializer.save()
-        print("hii7")
 
 
 @database_sync_to_async
 def return_sender_object(data):
-    print("hii11")
     sender = User.objects.get(pk=data["sender"])
     serializer = UserNameSerializer(sender)
     return serializer.data
@@ -87,18 +80,12 @@ class AsyncChatUser(LoggedInConsumer):
         await self.send_json({"data": message})
 
     async def receive_json(self, data, **kwargs):
-        print(data)
         data["time"] = datetime.datetime.now()
         # The sender is whoever is logged in, never what the client says.
         data["sender"] = self.scope["user"].pk
-        print("hii0")
         await return_validated_serializer(data)
-        print("hii9")
         sender = await return_sender_object(data)
-        print("hii10")
         data["sender"] = json.dumps(sender)
-        print()
-        print("hii12")
         await self.channel_layer.group_send(
             self.room_group_name,
             {

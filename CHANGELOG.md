@@ -14,4 +14,5 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - The frontend reads the backend's address from `VITE_*` variables (`frontend/.env.example`), and builds again (it imported a `WEBSOCKET_HOST` that no longer existed).
 - The frontend runs on Vite instead of Create React App, which is no longer maintained: `npm run dev` starts it, and `npm test` runs its tests with Vitest. ESLint keeps Create React App's rules, so the warnings are the same.
 - Removed the unused `socket.io-client`, `ws`, `react-use-websocket` and `web-vitals` packages.
+- The backend no longer prints debug output, including candidates' CSV rows and Channel i user data. It logs through Django's `LOGGING` instead (`LOG_LEVEL` in `backend/.env.example`), and ruff's `T20` rule stops new `print()` calls.
 - Tests, CI, ruff, a contributing guide and docs.

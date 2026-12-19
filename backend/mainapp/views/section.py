@@ -36,7 +36,6 @@ class SectionViewSet(viewsets.ModelViewSet):
 
     def create(self, request, format=None):
         serializer = SectionDefaultSerializer(data=request.data)
-        print("ooo")
         if serializer.is_valid():
             instance = serializer.save()
             round_info_objects = Round_Info.objects.filter(round=request.data["round"])
@@ -57,7 +56,6 @@ class SectionViewSet(viewsets.ModelViewSet):
         instance = Section.objects.get(pk=pk)
         serializer = SectionDefaultSerializer(instance)
         instance.delete()
-        print(serializer.data)
         section_marks_objects = Sectional_Marks.objects.filter(section__round=serializer.data["round"])
         round_info_objects = Round_Info.objects.filter(round=serializer.data["round"])
         for section_marks_object in section_marks_objects:
@@ -87,7 +85,6 @@ class SectionViewSet(viewsets.ModelViewSet):
         objects = Section.objects.filter(round=round_id)
         section_data = SectionDefaultSerializer(objects, many=True)
         for section in section_data.data:
-            print("jjj")
             group = {}
             children = []
             columns.append(

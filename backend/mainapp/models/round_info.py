@@ -66,8 +66,6 @@ class Round_Info(models.Model):
         self._marks_obtained = total_marks
         self.save()
 
-        print("bbb")
-        print(total_marks)
         return total_marks
 
 

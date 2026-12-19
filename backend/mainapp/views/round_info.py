@@ -155,7 +155,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             )
             include = True
             sectionSerializer = SectionalMarksSerializer(sectional_marks, many=True)
-            print()
             section_data["id"] = round["id"]
             section_data["student_name"] = round["student"]["name"]
             section_data["student_id"] = round["student"]["id"]
@@ -163,7 +162,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             section_data["total_marks"] = round["_marks_obtained"]
 
             for section in sectionSerializer.data:
-                print(section["id"])
                 question_objects = Question_Status.objects.filter(
                     question__section=section["section"]["id"], student=section["student"]["id"]
                 )
@@ -177,7 +175,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
                         sectional_marks_objects, many=True
                     )
                     include = False
-                    print(sectional_marks_pserializer.data)
                     for sectional_pmark in sectional_marks_pserializer.data:
                         if section["id"] == sectional_pmark["id"]:
                             include = True
@@ -192,7 +189,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
                             question_marks_objects, many=True
                         )
                         include = False
-                        print(question_marks_pserializer.data)
                         for question_pmark in question_marks_pserializer.data:
                             if question["id"] == question_pmark["id"]:
                                 include = True

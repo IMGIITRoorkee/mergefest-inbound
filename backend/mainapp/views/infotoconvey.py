@@ -41,7 +41,6 @@ class InfoToConveyViewSet(viewsets.ModelViewSet):
         self,
         request,
     ):
-        print(request.data)
         data = request.data
 
         subject = "IMG Recruitment"

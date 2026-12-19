@@ -25,7 +25,6 @@ class CandidiateViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
-        print(self.request.user.year)
         if self.request.user.year > 2:
             if self.action == "list":
                 return CandidateSerializer
@@ -41,7 +40,6 @@ class CandidiateViewSet(viewsets.ModelViewSet):
 
     @action(methods=["POST"], detail=False, url_name="upload_data_through_file/")
     def upload_data_through_file(self, request, *args, **kwargs):
-        print(self.request.data)
         serializer = CSVFileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         csv_file = serializer.validated_data["csv_file"]
@@ -49,8 +47,6 @@ class CandidiateViewSet(viewsets.ModelViewSet):
         csv_reader = pandas.read_csv(csv_file, keep_default_na=False)
         candidate_list = []
         for _, row in csv_reader.iterrows():
-            print("hii")
-            print(row)
             if row["CG"] == "":
                 row["CG"] = None
             if row["email"] == "":

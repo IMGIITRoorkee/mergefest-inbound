@@ -94,7 +94,6 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
     @action(methods=["POST"], detail=False, url_name="multiple_retrieve/")
     def multiple_retrieve(self, request, *args, **kwargs):
         data = self.request.data
-        print(self.request.data)
         studentId = data["studentId"]
         response = []
         for question in data["questions"]:

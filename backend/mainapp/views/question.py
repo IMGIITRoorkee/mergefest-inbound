@@ -36,9 +36,6 @@ class QuestionViewSet(viewsets.ModelViewSet):
         instance = Question.objects.get(pk=pk)
         serializer = QuestionSerializer(instance)
         instance.delete()
-        print("nnnnnnnnnnnnnnnnnnnnnnnn")
-        print(serializer.data)
-        print("nnnnnnnnnnnnnnnnnnnnnnnn")
         section_marks_objects = Sectional_Marks.objects.filter(section_=serializer.data["section"]["id"])
         round_info_objects = Round_Info.objects.filter(round=serializer.data["section"]["round"]["id"])
         for section_marks_object in section_marks_objects:
@@ -50,15 +47,10 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
     def create(self, request, format=None):
         serializer = QuestionDefaultSerializer(data=request.data)
-        print("ooo")
         if serializer.is_valid():
             instance = serializer.save()
             section_info_objects = Sectional_Marks.objects.filter(section=request.data["section"])
             section_info_serializer = SectionalMarksSerializer(section_info_objects, many=True)
-            print(section_info_serializer.data)
-            print("hhhh")
-            print(instance.id)
-            print("hhhh")
             for section_info in section_info_serializer.data:
                 question_marks_serializer = QuestionStatusDefaultSerializer(
                     data={
@@ -66,7 +58,6 @@ class QuestionViewSet(viewsets.ModelViewSet):
                         "question": instance.id,
                     }
                 )
-                print(section_info["student"]["id"])
                 if question_marks_serializer.is_valid():
                     question_marks_serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)

@@ -2,14 +2,16 @@
 
 Inbound is being redesigned screen by screen. The pictures here are the target; the tokens and building blocks that make them are in [`frontend/src/design`](../../frontend/src/design), and <http://localhost:3000/kit> shows every one of them.
 
-| Screen | Picture | Today's page |
-| --- | --- | --- |
-| Home | [home.png](home.png) | `/dashboard` |
-| Rounds and marks | [rounds-and-marks.png](rounds-and-marks.png) | `/season` |
-| Marking | [marking.png](marking.png) | `/assessment` |
-| Interviews | [interviews.png](interviews.png) | `/panels` |
-| Panel room | [panel-room.png](panel-room.png) | `/panel/:id` |
-| Phone call list and sign-in | [phone-and-sign-in.png](phone-and-sign-in.png) | `/information`, `/login` |
+| Screen | Picture | Today's page | Issue |
+| --- | --- | --- | --- |
+| Home | [home.png](home.png) | `/dashboard` | [#39](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/39) |
+| Rounds and marks | [rounds-and-marks.png](rounds-and-marks.png) | `/season` | [#46](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/46) |
+| Marking | [marking.png](marking.png) | `/assessment` | [#47](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/47) |
+| Interviews | [interviews.png](interviews.png) | `/panels` | [#40](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/40) |
+| Panel room | [panel-room.png](panel-room.png) | `/panel/:id` | [#41](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/41) |
+| Phone call list and sign-in | [phone-and-sign-in.png](phone-and-sign-in.png) | `/information`, `/login` | [#42](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/42), [#20](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/20) |
+
+Members and the team chat have no picture: redesign them with the building blocks and the rules below ([#43](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/43), [#44](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/44)).
 
 The pictures are 2880 px wide, twice the 1440 px laptop screen they were drawn for. The phone picture is drawn at 390 px. Names and numbers in them are made up.
 

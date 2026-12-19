@@ -6,9 +6,31 @@ IMG's recruitment manager. A season runs from the written test to the last inter
 
 ## Where it's going
 
-IMG used Inbound for its 2023 recruitment, then it sat untouched for three years. The goal is to get it ready for IMG's next recruitment season: fix what broke, make marking fast and fair across panels, and make it something each new batch of IMG maintainers can run and extend. It's also being redesigned one screen at a time: [docs/design](docs/design/README.md) has the target screens, and the screenshots here show where it is today.
+IMG used Inbound for its 2023 recruitment, then it sat untouched for three years. The goal is to get it ready for IMG's next recruitment season: fix what broke, make marking fast and fair across panels, and make it something each new batch of IMG maintainers can run and extend.
 
 Everything here runs on your laptop with made-up data. You don't need Channel i, Postgres or Redis.
+
+## The redesign
+
+Inbound is getting a new look, one screen at a time.
+
+**Done:** the new sidebar (with a season picker) and a bottom bar on phones, the colours, type and spacing as tokens, a dark theme, and the building blocks every screen should use: headers, cards, status chips, the "Not marked" chip, progress bars and the selection bar. See them all at <http://localhost:3000/kit> once it's running. Every page already sits in the new sidebar, but what's inside each page still has the old look, as in the screenshots here.
+
+**To do, as MergeFest issues:**
+
+| Screen | Target | Issue |
+| --- | --- | --- |
+| Sign-in | [picture](docs/design/phone-and-sign-in.png) | [#20](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/20) (easy) |
+| Home | [picture](docs/design/home.png) | [#39](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/39) (medium) |
+| Interviews and the waitlist | [picture](docs/design/interviews.png) | [#40](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/40) (medium) |
+| Panel room | [picture](docs/design/panel-room.png) | [#41](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/41) (medium) |
+| Call list on phones | [picture](docs/design/phone-and-sign-in.png) | [#42](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/42) (medium) |
+| Members | the [kit](http://localhost:3000/kit) and the rules | [#43](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/43) (medium) |
+| Team chat | the [kit](http://localhost:3000/kit) and the rules | [#44](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/44) (medium) |
+| Rounds and marks grid | [picture](docs/design/rounds-and-marks.png) | [#46](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/46) (hard) |
+| Marking one question at a time, from the keyboard | [picture](docs/design/marking.png) | [#47](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/47) (hard) |
+
+Alongside them: an accessibility check in CI ([#45](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/45)) and marking without seeing names ([#49](https://github.com/IMGIITRoorkee/mergefest-inbound/issues/49)). [docs/design](docs/design/README.md) has the rules every redesign follows, including the dark theme and phones.
 
 ## What it does
 
@@ -20,14 +42,14 @@ Everything here runs on your laptop with made-up data. You don't need Channel i,
 - **Chat.** A live chat for everyone, plus one per panel.
 - **Years.** 3rd and 4th years run the season. 1st and 2nd years see candidates' contact details so they can call them, but not marks or CGs.
 
-![The panels page: three panels with their members and current candidate, and the waitlist](docs/panels.png)
+![The panels page: the panels with their members and current candidate, and the waitlist](docs/panels.png)
 
 ## What's in here
 
 | Folder | What it is |
 | --- | --- |
 | [`backend/`](backend) | Django 5.2, Django REST Framework and Channels. The `mainapp` app has the models, the JSON API under `/api/` and the websockets under `/ws/` |
-| [`frontend/`](frontend) | React 18 with MUI and Redux Toolkit, built with Vite |
+| [`frontend/`](frontend) | React 18 with MUI 9, Redux Toolkit and RTK Query, built with Vite. [`src/design`](frontend/src/design) has the tokens and building blocks of the redesign |
 | [`docs/`](docs) | [How Inbound works](docs/how-it-works.md): the data model, how marks flow, and who can do what |
 
 ## Run it

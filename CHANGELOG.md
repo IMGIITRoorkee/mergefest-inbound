@@ -15,4 +15,5 @@ Inbound as Samrat Middha left it in March 2023, set up to run on a laptop for Me
 - The frontend runs on Vite instead of Create React App, which is no longer maintained: `npm run dev` starts it, and `npm test` runs its tests with Vitest. ESLint keeps Create React App's rules, so the warnings are the same.
 - Removed the unused `socket.io-client`, `ws`, `react-use-websocket` and `web-vitals` packages.
 - The backend no longer prints debug output, including candidates' CSV rows and Channel i user data. It logs through Django's `LOGGING` instead (`LOG_LEVEL` in `backend/.env.example`), and ruff's `T20` rule stops new `print()` calls.
+- Marking an answer no longer fails with a server error when other answers in its section are unmarked. Unmarked means NULL everywhere: totals skip unmarked answers, and a section or round with nothing marked has no total or z-score instead of 0.
 - Tests, CI, ruff, a contributing guide and docs.

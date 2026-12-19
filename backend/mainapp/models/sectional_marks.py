@@ -22,10 +22,11 @@ class Sectional_Marks(models.Model):
     def sectional_marks(self):
         queryset = Question_Status.objects.filter(question__section=self.section, student=self.student)
         serializer = QuestionStatusDefaultSerializer(queryset, many=True)
-        total_marks = 0
-        for question_info in serializer.data:
-            total_marks += question_info["marks"]
-        self.marks = total_marks
+        marked = [
+            question_info["marks"] for question_info in serializer.data if question_info["marks"] is not None
+        ]
+        # NULL means not marked yet, so a section with nothing marked has no total.
+        self.marks = sum(marked) if marked else None
         self.save()
 
     @property
@@ -49,7 +50,9 @@ class Sectional_Marks(models.Model):
                 standard_deviation_intermediate += (obj["marks"] - average) * (obj["marks"] - average)
         if count != 0:
             standard_deviation = math.sqrt(standard_deviation_intermediate / count)
-        if standard_deviation != 0 and self.marks != None:
+        if self.marks is None:
+            self.normalized_marks = None
+        elif standard_deviation != 0:
             self.normalized_marks = float((self.marks - average) / standard_deviation)
         else:
             self.normalized_marks = 0

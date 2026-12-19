@@ -49,7 +49,9 @@ class Round_Info(models.Model):
                 )
         if count != 0:
             standard_deviation = math.sqrt(standard_deviation_intermediate / count)
-        if standard_deviation != 0 and self._marks_obtained != None:
+        if self._marks_obtained is None:
+            self.normalized_marks = None
+        elif standard_deviation != 0:
             self.normalized_marks = float((self._marks_obtained - average) / standard_deviation)
         else:
             self.normalized_marks = 0
@@ -59,10 +61,10 @@ class Round_Info(models.Model):
     def marks_obtained(self):
         queryset = Sectional_Marks.objects.filter(student=self.student, section__round=self.round)
         serializer = SectionalMarksDefaultSerializer(queryset, many=True)
-        total_marks = 0
-        for section_info in serializer.data:
-            if section_info["marks"] != None:
-                total_marks += section_info["marks"]
+        marked = [
+            section_info["marks"] for section_info in serializer.data if section_info["marks"] is not None
+        ]
+        total_marks = sum(marked) if marked else None
         self._marks_obtained = total_marks
         self.save()
 

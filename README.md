@@ -46,6 +46,20 @@ Alongside them: an accessibility check in CI ([#45](https://github.com/IMGIITRoo
 
 ## What's in here
 
+```mermaid
+flowchart LR
+    subgraph app["Inbound runs as two apps"]
+        direction LR
+        FE["frontend<br/>React + Vite"] -->|"REST API (/api/)"| BE["backend<br/>Django + DRF"]
+        FE <-->|"websockets (/ws/)<br/>marks, waitlist, chat"| BE
+        BE --- DB[("SQLite<br/>or Postgres")]
+        BE --- CL["Channel layer<br/>in memory or Redis"]
+    end
+    OAUTH["Channel i<br/>OAuth sign-in"] -.->|"real sign-in"| BE
+    SEED["manage.py seed<br/>and dev login"] -.->|"made-up data"| DB
+    style app stroke:#2f81f7,stroke-width:3px
+```
+
 | Folder | What it is |
 | --- | --- |
 | [`backend/`](backend) | Django 5.2, Django REST Framework and Channels. The `mainapp` app has the models, the JSON API under `/api/` and the websockets under `/ws/` |

@@ -6,7 +6,7 @@ import themes from "../theme";
 import { Button } from "@mui/material";
 import { changeTheme } from "../features/themeSlice";
 import WbSunnyIcon from "@mui/icons-material/WbSunny";
-import loginBackground from "../assets/login_background3.png";
+import loginBackground from "../assets/login_background.webp";
 
 export default function Login() {
   const theme = useSelector((state) => state.theme.theme);

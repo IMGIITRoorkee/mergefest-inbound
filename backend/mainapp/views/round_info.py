@@ -1,3 +1,6 @@
+from collections import defaultdict
+
+from django.db.models import Q
 from rest_framework import viewsets
 from mainapp.models import Round_Info
 from mainapp.models import Section
@@ -8,7 +11,6 @@ from mainapp.models import Candidate
 from mainapp.serializers.round_info import RoundInfoSerializer
 from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
-from mainapp.serializers import QuestionStatusSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from mainapp.serializers import QuestionStatusDefaultSerializer
 from mainapp.serializers import SectionDefaultSerializer
@@ -129,70 +131,67 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         url_path="get_marks_by_round/(?P<round_id>\d+)",
     )
     def get_marks_by_round(self, request, round_id):
-        filter_field = self.request.query_params.get("filter-field")
-        percent = int(self.request.query_params.get("percent"))
-        finalData = []
-        round_filtered_objects = self.rows_with_visible_marks(round_id).order_by("student")
-        valid_pks = round_filtered_objects.values_list("pk", flat=True)
-        count = round_filtered_objects.count()
-        required_students = math.floor((percent * count) / 100)
+        filter_field = request.query_params.get("filter-field")
+        percent = int(request.query_params.get("percent"))
+        rows = self.rows_with_visible_marks(round_id).order_by("student")
+        limit = math.floor(percent * rows.count() / 100)
         if filter_field == "total_marks":
-            round_pfiltered_objects = Round_Info.objects.filter(pk__in=valid_pks).order_by(
-                "-_marks_obtained"
-            )[:required_students]
-        else:
-            round_pfiltered_objects = round_filtered_objects
+            rows = rows.order_by("-_marks_obtained")[:limit]
 
-        round_data = RoundInfoSerializer(round_pfiltered_objects, many=True, context={"request": request})
-        for round in round_data.data:
-            section_data = {}
-            sectional_marks = Sectional_Marks.objects.filter(
-                section__round=round_id, student=round["student"]["id"]
-            )
+        candidates = list(
+            rows.values("id", "student_id", "student__name", "student__is_exterminated", "_marks_obtained")
+        )
+        if not candidates:
+            return Response([])
+
+        sections = defaultdict(list)
+        matching_sections = set()
+        marks = Sectional_Marks.objects.filter(section__round_id=round_id)
+        for pk, student, section, name, score in marks.values_list(
+            "pk", "student_id", "section_id", "section__name", "marks"
+        ):
+            sections[student].append((pk, section, name, score))
+            if name == filter_field:
+                matching_sections.add(section)
+
+        # Keep the database's ordering of ties and NULLs. Rank all marks in each
+        # matching section, even if multiple sections have the same name.
+        selected = set()
+        if matching_sections:
+            top = Q()
+            for section in matching_sections:
+                ranked = Sectional_Marks.objects.filter(section_id=section).order_by("-marks")
+                top |= Q(pk__in=ranked.values("pk")[:limit])
+            selected = set(Sectional_Marks.objects.filter(top).values_list("pk", flat=True))
+
+        # Question filters currently keep everyone. Changing that belongs to #2.
+        questions = defaultdict(dict)
+        scores = Question_Status.objects.filter(question__section__round_id=round_id)
+        for student, section, question, score in scores.values_list(
+            "student_id", "question__section_id", "question_id", "marks"
+        ):
+            questions[student, section][question] = score
+
+        data = []
+        for row in candidates:
+            student = row["student_id"]
+            result = {
+                "id": row["id"],
+                "student_name": row["student__name"],
+                "student_id": student,
+                "is_exterminated": row["student__is_exterminated"],
+                "total_marks": row["_marks_obtained"],
+            }
             include = True
-            sectionSerializer = SectionalMarksSerializer(sectional_marks, many=True)
-            section_data["id"] = round["id"]
-            section_data["student_name"] = round["student"]["name"]
-            section_data["student_id"] = round["student"]["id"]
-            section_data["is_exterminated"] = round["student"]["is_exterminated"]
-            section_data["total_marks"] = round["_marks_obtained"]
+            for pk, section, name, score in sections[student]:
+                result[name] = score
+                if name == filter_field:
+                    include = pk in selected
+                result.update(questions[student, section])
+            if include:
+                data.append(result)
 
-            for section in sectionSerializer.data:
-                question_objects = Question_Status.objects.filter(
-                    question__section=section["section"]["id"], student=section["student"]["id"]
-                )
-                question_data = QuestionStatusSerializer(question_objects, many=True)
-                section_data[section["section"]["name"]] = section["marks"]
-                if filter_field == section["section"]["name"]:
-                    sectional_marks_objects = Sectional_Marks.objects.filter(
-                        section=section["section"]["id"]
-                    ).order_by("-marks")[:required_students]
-                    sectional_marks_pserializer = SectionalMarksDefaultSerializer(
-                        sectional_marks_objects, many=True
-                    )
-                    include = False
-                    for sectional_pmark in sectional_marks_pserializer.data:
-                        if section["id"] == sectional_pmark["id"]:
-                            include = True
-
-                for question in question_data.data:
-                    section_data[question["question"]["id"]] = question["marks"]
-                    if filter_field == question["question"]["id"]:
-                        question_marks_objects = Question_Status.objects.filter(
-                            question=question["question"]["id"]
-                        ).order_by("-marks")[:required_students]
-                        question_marks_pserializer = QuestionStatusSerializer(
-                            question_marks_objects, many=True
-                        )
-                        include = False
-                        for question_pmark in question_marks_pserializer.data:
-                            if question["id"] == question_pmark["id"]:
-                                include = True
-
-            if include == True:
-                finalData.append(section_data)
-
-        return Response(finalData)
+        return Response(data)
 
     @action(
         methods=["GET"],

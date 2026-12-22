@@ -4,7 +4,7 @@ import math
 
 from django.db import transaction
 
-from mainapp.models import Question_Status, Round_Info, Sectional_Marks
+from mainapp.models import Question, Question_Status, Round_Info, Section, Sectional_Marks
 
 
 def z_scores(marks):
@@ -52,3 +52,20 @@ def recalculate(round_id):
     for info in infos:
         info.normalized_marks = round_z[info.pk]
     Round_Info.objects.bulk_update(infos, ["_marks_obtained", "normalized_marks"])
+
+
+def create_empty_marks(student_id, round_id):
+    """Give a candidate who has just joined a round one empty row per section and per question.
+
+    Empty is NULL, never 0, so they show as unmarked. Rows they already have are kept as they are.
+    """
+    sections = Section.objects.filter(round=round_id).exclude(marks_section__student=student_id)
+    Sectional_Marks.objects.bulk_create(
+        Sectional_Marks(student_id=student_id, section_id=section_id)
+        for section_id in sections.values_list("pk", flat=True)
+    )
+    questions = Question.objects.filter(section__round=round_id).exclude(question_info__student=student_id)
+    Question_Status.objects.bulk_create(
+        Question_Status(student_id=student_id, question_id=question_id)
+        for question_id in questions.values_list("pk", flat=True)
+    )

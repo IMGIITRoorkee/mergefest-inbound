@@ -13,15 +13,17 @@ from rest_framework.response import Response
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import recalculate
+from mainapp.views.marks import MarksWriteMixin
 
 
-class SectionalMarksViewSet(viewsets.ModelViewSet):
+class SectionalMarksViewSet(MarksWriteMixin, viewsets.ModelViewSet):
     queryset = Sectional_Marks.objects.select_related("section__round__season")
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "section", "marks"]
     filterset_fields = ["student", "section", "marks", "section__round"]
     ordering = ["student"]
     permission_classes = [MarksPermission]
+    mark_target_field = "section"
 
     def season_of(self, obj):
         return obj.section.round.season
@@ -59,12 +61,10 @@ class SectionalMarksViewSet(viewsets.ModelViewSet):
 
     def update(self, request, pk, *args, **kwargs):
         object = self.get_object()
-        serializer = SectionalMarksSerializer(object, data=request.data, partial=True)
+        serializer = self.get_serializer(object, data=request.data, partial=True)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            return Response("wrong parameters")
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
         recalculate(object.section.round_id)
 
-        return Response(serializer.data)
+        return Response(SectionalMarksSerializer(object).data)

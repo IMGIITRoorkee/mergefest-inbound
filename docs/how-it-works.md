@@ -40,7 +40,7 @@ erDiagram
 
 ## How marks flow
 
-When a candidate is added to a round (`POST /api/round_candidates/`), the backend creates one `Sectional_Marks` row per section and one `Question_Status` row per question, all empty. Adding a section or question later adds rows for everyone already in the round.
+When a candidate is added to a round (`POST /api/round_candidates/` or `multiple_create/`), `create_empty_marks()` creates one `Sectional_Marks` row per section and one `Question_Status` row per question, all empty (`NULL`). Adding a section or question later adds rows for everyone already in the round.
 
 Section totals, round totals and their z-scores are worked out in one place: `recalculate(round)` in [`backend/mainapp/marks.py`](../backend/mainapp/marks.py).
 It runs in one transaction and takes a handful of queries however big the round is.
@@ -68,7 +68,7 @@ All the rules are in [`backend/mainapp/permissions.py`](../backend/mainapp/permi
 | Marks and totals | No | Only seasons at least two years old | Yes |
 | Waitlist, information to convey, chat | Read and change | Read and change | Read and change |
 
-- Every check that depends on the object (like a season's year) runs through `get_object()`, so detail requests get 403, never someone else's data.
+- Detail requests check the existing object's permissions through `get_object()`. Mark creates apply the same check to every proposed row before saving. A mark's question or section and candidate are fixed once it is created.
 - Totals and z-scores (`_marks_obtained`, `normalized_marks`) are read-only for everyone. Only `mainapp/marks.py` changes them.
 - Where a user can't see marks, round results leave the marks out, and the marks table is empty.
 

@@ -26,6 +26,7 @@ import PercentIcon from "@mui/icons-material/Percent";
 import SectionAddModal from "./SectionAddModal";
 import { setOpen as sectionAddModalOpenFunction } from "../../features/sectionAddModalSlice";
 import AddIcon from "@mui/icons-material/Add";
+import BlindMarking from "./BlindMarking";
 import ConfirmDelete from "../ConfirmDelete";
 import { useNavigate } from "react-router-dom";
 import { commitCellEdits, firstPage, selectedRows } from "../grid";
@@ -120,6 +121,13 @@ export default function RoundTable(props) {
     (state) => state.candidateList.candidateListData,
   );
   var rows = candidateListData;
+  // While names are hidden, rows have a code and no candidate id.
+  const blind = candidateListData.length
+    ? "candidate_code" in candidateListData[0]
+    : round.type === "T" && round.blind_marking;
+  if (blind) {
+    rows = candidateListData.map((row) => ({ ...row, id: row.candidate_code }));
+  }
   if (user.year < 3) {
     rows = [];
     for (var x in candidateListData) {
@@ -206,7 +214,7 @@ export default function RoundTable(props) {
         ) : (
           <></>
         )}
-        {user.year > 2 ? (
+        {user.year > 2 && !blind ? (
           <Box sx={{ display: "flex" }}>
             <Button onClick={handleClick} sx={{ color: "secondary.main" }}>
               Move
@@ -341,7 +349,7 @@ export default function RoundTable(props) {
       children: [
         { field: "id" },
         { field: "student_id" },
-        { field: "student_name" },
+        { field: blind ? "candidate_code" : "student_name" },
         { field: "total_marks" },
         { field: "panel" },
         { field: "submission_link" },
@@ -352,6 +360,21 @@ export default function RoundTable(props) {
     },
     ...columnGroups,
   ];
+
+  if (blind) {
+    columns = columns
+      .filter((column) => !["id", "student_id"].includes(column.field))
+      .map((column) =>
+        column.field === "student_name"
+          ? {
+              ...column,
+              field: "candidate_code",
+              headerName: "Code",
+              minWidth: 80,
+            }
+          : column,
+      );
+  }
 
   if (user.year < 3) {
     columns = columns1;
@@ -411,7 +434,18 @@ export default function RoundTable(props) {
   };
 
   return (
-    <div style={{ height: "86vh", width: "100%", backgroundColor: "white" }}>
+    <div
+      style={{
+        height: "86vh",
+        width: "100%",
+        backgroundColor: "white",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      {round.type === "T" && user.year > 2 && (
+        <BlindMarking round={round} canSwitch={user.year > 3} />
+      )}
       <DataGrid
         rows={rows}
         columns={columns}
@@ -439,7 +473,13 @@ export default function RoundTable(props) {
         }}
         onCellDoubleClick={handleDoubleClick}
         processRowUpdate={commitCellEdits((data) => {
-          if (round.type === "P") {
+          if (blind) {
+            BackendClient.patch(
+              "marks/" + data.row.mark_ids[data.field] + "/",
+              { marks: data.value },
+              { withXSRFToken: true },
+            );
+          } else if (round.type === "P") {
             BackendClient.get(
               "sections/?round=" + roundId + "&" + "name=" + data.field,
             ).then((res) => {
@@ -467,7 +507,7 @@ export default function RoundTable(props) {
           }
         })}
         columnGroupingModel={columnGroups}
-        checkboxSelection
+        checkboxSelection={!blind}
         disableRowSelectionOnClick
         getRowClassName={(params) =>
           params.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"

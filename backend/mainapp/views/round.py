@@ -1,3 +1,4 @@
+from django.db.models import Count
 from rest_framework import viewsets
 from mainapp.models import Round
 from mainapp.serializers import RoundSerializer
@@ -10,7 +11,7 @@ from mainapp.permissions import SeniorsChangeEveryoneReads
 
 
 class RoundViewSet(viewsets.ModelViewSet):
-    queryset = Round.objects.all()
+    queryset = Round.objects.select_related("season").annotate(candidate_count=Count("round_info"))
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["name", "season", "type"]
     filterset_fields = ["name", "season", "type"]

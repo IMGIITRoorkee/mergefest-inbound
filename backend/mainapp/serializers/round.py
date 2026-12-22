@@ -4,6 +4,7 @@ from mainapp.serializers.season import SeasonNameSerializer
 
 
 class RoundSerializer(serializers.ModelSerializer):
+    candidate_count = serializers.IntegerField(read_only=True)
     season = SeasonNameSerializer()
 
     class Meta:

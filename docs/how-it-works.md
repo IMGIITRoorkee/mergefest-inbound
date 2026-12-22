@@ -68,7 +68,7 @@ All the rules are in [`backend/mainapp/permissions.py`](../backend/mainapp/permi
 | Marks and totals | No | Only seasons at least two years old | Yes |
 | Waitlist, information to convey, chat | Read and change | Read and change | Read and change |
 
-- Every check that depends on the object (like a season's year) runs through `get_object()`, so detail requests get 403, never someone else's data.
+- Detail requests check the existing object's permissions through `get_object()`. Mark creates apply the same check to every proposed row before saving. A mark's question or section and candidate are fixed once it is created.
 - Totals and z-scores (`_marks_obtained`, `normalized_marks`) are read-only for everyone. Only `mainapp/marks.py` changes them.
 - Where a user can't see marks, round results leave the marks out, and the marks table is empty.
 

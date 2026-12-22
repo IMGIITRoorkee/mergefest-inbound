@@ -21,15 +21,17 @@ import json
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import recalculate
+from mainapp.views.marks import MarksWriteMixin
 
 
-class QuestionStatusViewSet(viewsets.ModelViewSet):
+class QuestionStatusViewSet(MarksWriteMixin, viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     queryset = Question_Status.objects.select_related("question__section__round__season")
     ordering_fields = ["question", "student", "marks", "normalized_marks"]
     filterset_fields = ["question", "student", "marks", "normalized_marks"]
     ordering = ["marks"]
     permission_classes = [MarksPermission]
+    mark_target_field = "question"
 
     def season_of(self, obj):
         return obj.question.section.round.season
@@ -49,12 +51,10 @@ class QuestionStatusViewSet(viewsets.ModelViewSet):
 
     def update(self, request, pk, *args, **kwargs):
         object = self.get_object()
-        serializer = QuestionStatusDefaultSerializer(object, data=request.data, partial=True)
+        serializer = self.get_serializer(object, data=request.data, partial=True)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            return Response("wrong parameters")
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
         recalculate(object.question.section.round_id)
 
         channel_layer = get_channel_layer()

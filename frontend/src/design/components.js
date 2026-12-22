@@ -180,6 +180,32 @@ export function IconTile({ tone = "accent", children }) {
   );
 }
 
+// A key on the keyboard, for shortcut hints.
+export function Kbd({ children }) {
+  const t = useTokens();
+  return (
+    <Box
+      component="kbd"
+      sx={{
+        display: "inline-block",
+        minWidth: 24,
+        px: 0.75,
+        py: 0.25,
+        textAlign: "center",
+        fontFamily: "inherit",
+        fontSize: 13,
+        color: t.ink2,
+        backgroundColor: t.surface,
+        border: `1px solid ${t.line}`,
+        borderBottomWidth: 2,
+        borderRadius: 1,
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 // Initials on a soft tint. The same name always gets the same tint, and every pair passes 4.5:1.
 // Red is left out: it means eliminated.
 const AVATAR_TONES = ["accent", "ok", "warn"];

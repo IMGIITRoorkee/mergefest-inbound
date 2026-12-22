@@ -103,6 +103,8 @@ Users can't be changed through the API. They come from Channel i, or from `manag
 
 New code fetches through RTK Query in [`frontend/src/services/api.js`](../frontend/src/services/api.js). Each endpoint lists the tags it provides or invalidates, so a change (adding a season, say) refetches every list that shows it, and two components asking for the same thing share one request. The Home page and the sidebar's season picker are the worked example: see `components/dashboard/` and its test, `SeasonCards.test.js`.
 
+The Marking page (`components/assessment/`) uses it too. A mark shows as saved while the request is on its way, and `useMarkSaver.js` keeps it in `localStorage` until the server has it, so a failed save can be retried even after a reload.
+
 The other pages still use the older pattern: a function in `src/requests/` that fetches with `BackendClient` and stores the result in a slice in `src/features/`. Each page is its own issue to move over; when you move one, delete the request file and the slice it filled once nothing else uses them.
 
 ## Live updates

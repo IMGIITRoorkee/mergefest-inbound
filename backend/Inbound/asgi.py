@@ -20,7 +20,7 @@ from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
 from channels.security.websocket import AllowedHostsOriginValidator
 from django.urls import re_path
-from mainapp.consumers import AsyncIMGUser, AsyncChatUser, AsyncIMGPanelUser
+from mainapp.consumers import AsyncIMGUser, AsyncChatUser, AsyncIMGPanelUser, MarkingConsumer
 
 
 application = ProtocolTypeRouter(
@@ -33,6 +33,7 @@ application = ProtocolTypeRouter(
                         re_path(r"ws/anchor", AsyncIMGUser.as_asgi()),
                         re_path(r"ws/chat/(?P<room_name>\w+)/$", AsyncChatUser.as_asgi()),
                         re_path(r"ws/panelws/", AsyncIMGPanelUser.as_asgi()),
+                        re_path(r"ws/marking/(?P<question_id>\d+)/$", MarkingConsumer.as_asgi()),
                     ]
                 )
             )

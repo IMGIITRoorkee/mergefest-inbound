@@ -1,6 +1,6 @@
 // Saves marks in the background. A mark shows as saved straight away; until the server has it, it's also kept
 // in localStorage, so a failed save or a reload never loses it.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSaveAnswerMutation } from "../../services/api";
 import { withBody } from "./marks";
 
@@ -81,6 +81,16 @@ export default function useMarkSaver(question, username) {
     },
     [question, saveAnswer, set],
   );
+
+  // Try whatever the last visit left behind, once.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (retried.current) return;
+    retried.current = true;
+    for (const [id, { body }] of Object.entries(latest.current)) {
+      save(Number(id), body);
+    }
+  }, [save]);
 
   const discard = useCallback((id) => set(id, null), [set]);
 

@@ -30,6 +30,13 @@ function row(page, answer) {
   return page.getByRole("listitem").filter({ hasText: answer.student.name });
 }
 
+// A mark shows before the server has it, so wait for that before reloading.
+async function everythingSaved(page) {
+  await expect
+    .poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("unsaved"))))
+    .toEqual([]);
+}
+
 test("a question is marked with the keyboard only", async ({ page }) => {
   const noErrors = watchForErrors(page);
   await signIn(page, USERS.fourthYear);
@@ -49,6 +56,7 @@ test("a question is marked with the keyboard only", async ({ page }) => {
     await expect(row(page, answers[2])).toContainText("0 / 10");
 
     // The server has them too.
+    await everythingSaved(page);
     await page.reload();
     await expect(row(page, answers[1])).toContainText("10 / 10");
     await row(page, answers[1]).getByRole("button").click();
@@ -70,10 +78,52 @@ test("a rubric is marked line by line and adds up to the mark", async ({ page })
       await page.keyboard.press("Enter");
     }
     await expect(row(page, answers[0])).toContainText("6 / 10");
+    await everythingSaved(page);
     await page.reload();
     await expect(row(page, answers[0])).toContainText("6 / 10");
   } finally {
     await restore();
   }
   noErrors();
+});
+
+test("two markers see each other, never land on the same answer, and choose when they collide", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, USERS.fourthYear);
+  const { answers, restore } = await openQuestion(page, "Q4 Puzzles", 3);
+  const other = await browser.newContext();
+  const meera = await other.newPage();
+  try {
+    await expect(page.getByRole("heading", { name: answers[0].student.name })).toBeVisible();
+    await page.waitForTimeout(1500);
+
+    // Meera arrives. Aarav has the first answer, so she gets the second.
+    await signIn(meera, { username: "23115002", name: "Meera Iyer" });
+    await meera.goto(page.url());
+    await expect(meera.getByRole("heading", { name: answers[1].student.name })).toBeVisible();
+    await expect(row(page, answers[1]).getByLabel("Meera Iyer is marking this")).toBeVisible();
+
+    // Aarav goes past hers, and she sees his mark without a reload.
+    await page.keyboard.type("7");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: answers[2].student.name })).toBeVisible();
+    await expect(row(meera, answers[0])).toContainText("7 / 10");
+
+    // Both type on the same answer. The second save asks instead of overwriting.
+    await row(page, answers[1]).getByRole("button").click();
+    await page.keyboard.type("6");
+    await meera.keyboard.type("9");
+    await meera.keyboard.press("Enter");
+    await expect(page.getByText("Meera Iyer just saved this answer")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Meera Iyer marked this 9/10 while you were on it.")).toBeVisible();
+    await page.getByRole("button", { name: "Keep 9" }).click();
+    await expect(row(page, answers[1])).toContainText("9 / 10");
+    await expect(row(meera, answers[1])).toContainText("9 / 10");
+  } finally {
+    await other.close();
+    await restore();
+  }
 });

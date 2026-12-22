@@ -21,11 +21,16 @@ from django.http import JsonResponse
 import json
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
+from mainapp.consumers import marking_group
 from mainapp.marking import MarkCollision
 from mainapp.marks import recalculate
 from mainapp.serializers.question_status import QueueAnswerSerializer
 from mainapp.views.marks import MarksWriteMixin
 from mainapp.blind import BlindMarksViewMixin
+
+
+# What the marking page needs to update an answer it already shows.
+LIVE_FIELDS = ["id", "marks", "comment", "rubric_marks", "marked_by", "marked_at"]
 
 
 class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.ModelViewSet):
@@ -74,6 +79,12 @@ class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.Model
 
         channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)("IMG", {"type": "echo_message", "message": "Test message"})
+        # Only the mark row's own id goes out, never the candidate.
+        saved = {field: serializer.data[field] for field in LIVE_FIELDS}
+        async_to_sync(channel_layer.group_send)(
+            marking_group(object.question_id),
+            {"type": "marking_event", "event": {"kind": "saved", "answer": saved}},
+        )
         return Response(serializer.data)
 
     def get(self, request):

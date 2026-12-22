@@ -1,14 +1,31 @@
 import { useEffect, useRef } from "react";
-import { Box, Button, ButtonBase, Card, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  Card,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
+  InitialsAvatar,
   NotMarked,
   SegmentedControl,
   StatusChip,
 } from "../../design/components";
 import { candidateLabel, outOf } from "./marks";
 
-function AnswerRow({ answer, max, current, draft, entry, onOpen, onRetry }) {
+function AnswerRow({
+  answer,
+  max,
+  current,
+  draft,
+  entry,
+  colleague,
+  onOpen,
+  onRetry,
+}) {
   const t = useTheme().palette.tokens;
   const row = useRef(null);
   useEffect(() => {
@@ -48,7 +65,19 @@ function AnswerRow({ answer, max, current, draft, entry, onOpen, onRetry }) {
         <Typography noWrap sx={{ fontWeight: 500, minWidth: 0 }}>
           {candidateLabel(answer)}
         </Typography>
-        {entry?.status !== "failed" && status}
+        <Box
+          component="span"
+          sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}
+        >
+          {colleague && (
+            <Tooltip title={`${colleague} is marking this`}>
+              <span role="img" aria-label={`${colleague} is marking this`}>
+                <InitialsAvatar name={colleague} size={26} />
+              </span>
+            </Tooltip>
+          )}
+          {entry?.status !== "failed" && status}
+        </Box>
       </ButtonBase>
       {entry?.status === "failed" && (
         <Button
@@ -72,6 +101,7 @@ export default function AnswerQueue({
   filter,
   onFilter,
   shown,
+  others,
   onOpen,
   onRetry,
 }) {
@@ -112,6 +142,7 @@ export default function AnswerQueue({
             current={answer.id === currentId}
             draft={Boolean(drafts[answer.id])}
             entry={unsaved[answer.id]}
+            colleague={others.get(answer.id)}
             onOpen={() => onOpen(answer.id)}
             onRetry={() => onRetry(answer.id)}
           />

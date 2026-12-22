@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
@@ -37,10 +37,28 @@ function answer(id, name, marks = null) {
   };
 }
 
+// The marking channel: what the page sent, and a way to say what colleagues do.
+class FakeSocket {
+  static OPEN = 1;
+  readyState = 1;
+  sent = [];
+  constructor() {
+    FakeSocket.last = this;
+  }
+  send(text) {
+    this.sent.push(JSON.parse(text));
+  }
+  close() {}
+}
+const hear = (data) =>
+  act(() => FakeSocket.last.onmessage({ data: JSON.stringify({ data }) }));
+const kabirIsOn = (id) => hear({ kind: "marking", answer: id, marker: KABIR });
+
 let patch;
 
 beforeEach(() => {
   localStorage.clear();
+  vi.stubGlobal("WebSocket", FakeSocket);
   patch = vi.fn(({ url, data }) => {
     const id = Number(url.split("/")[1]);
     return {
@@ -156,7 +174,18 @@ test("Enter walks through the rubric before it saves", async () => {
   ]);
 });
 
-test("a failed save says so, survives a reload and can be retried", async () => {
+test("a failed save says so and can be retried", async () => {
+  patch.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  await openPage();
+  await userEvent.keyboard("7{Enter}");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Not saved, retry" }),
+  );
+  await waitFor(() => expect(localStorage).toHaveLength(0));
+  expect(within(row("Gauri Menon")).getByText("7 / 10")).toBeInTheDocument();
+});
+
+test("a mark that didn't get through is sent again after a reload", async () => {
   patch.mockImplementationOnce(() => Promise.reject(new Error("offline")));
   const { unmount } = await openPage();
   await userEvent.keyboard("7{Enter}");
@@ -164,16 +193,70 @@ test("a failed save says so, survives a reload and can be retried", async () => 
   unmount();
 
   await openPage();
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Not saved, retry" }),
+  await waitFor(() => expect(localStorage).toHaveLength(0));
+  expect(patch).toHaveBeenCalledTimes(2);
+  expect(patch).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      url: "marks/1/",
+      data: { marks: 7, expected_marked_at: null },
+    }),
+  );
+  expect(within(row("Gauri Menon")).getByText("7 / 10")).toBeInTheDocument();
+});
+
+test("Enter goes past an answer someone else is on, and they can leave it", async () => {
+  await openPage();
+  kabirIsOn(3);
+  expect(
+    within(row("Yash Agarwal")).getByLabelText("Kabir Singh is marking this"),
+  ).toBeInTheDocument();
+  await userEvent.keyboard("7{Enter}");
+  isOpen("Gauri Menon");
+  expect(
+    screen.getByText(/Someone else is on every answer/),
+  ).toBeInTheDocument();
+  kabirIsOn(null);
+  await userEvent.keyboard("s");
+  isOpen("Yash Agarwal");
+});
+
+test("a newcomer moves off an answer that was already taken, then says where they are", async () => {
+  await openPage();
+  kabirIsOn(1);
+  expect(FakeSocket.last.sent).toEqual([]);
+  await screen.findByRole(
+    "heading",
+    { name: "Yash Agarwal" },
+    { timeout: 3000 },
   );
   await waitFor(() =>
-    expect(within(row("Gauri Menon")).getByText("7 / 10")).toBeInTheDocument(),
+    expect(FakeSocket.last.sent.at(-1)).toEqual({ answer: 3 }),
   );
-  expect(patch).toHaveBeenLastCalledWith(
-    expect.objectContaining({ data: { marks: 7, expected_marked_at: null } }),
-  );
-  await waitFor(() => expect(localStorage).toHaveLength(0));
+});
+
+test("a colleague's mark shows up, and warns whoever is typing on that answer", async () => {
+  await openPage();
+  await userEvent.keyboard("6");
+  hear({
+    kind: "saved",
+    answer: {
+      id: 1,
+      marks: 7,
+      comment: null,
+      rubric_marks: [],
+      marked_by: KABIR,
+      marked_at: "2026-12-22T09:59:00Z",
+    },
+  });
+  expect(
+    await screen.findByText(/Kabir Singh just saved this answer/),
+  ).toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  // Still sends the version we started from, so the server can refuse it.
+  expect(patch.mock.calls[0][0].data).toEqual({
+    marks: 6,
+    expected_marked_at: null,
+  });
 });
 
 describe("when Kabir saved it first", () => {

@@ -19,6 +19,8 @@ export default function useMarkingKeys({ keys, digit, off }) {
 
       if (/^[0-9]$/.test(event.key)) {
         event.preventDefault();
+        // After clicking Skip or a name, the Enter that follows a mark should save it, not click again.
+        event.target.closest?.("button")?.blur();
         now.digit(Number(event.key));
         return;
       }

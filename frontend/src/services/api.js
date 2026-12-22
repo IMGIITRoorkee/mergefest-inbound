@@ -69,13 +69,18 @@ export const api = createApi({
       invalidatesTags: (_result, error) =>
         error ? [] : ["Question", "Answer"],
     }),
-    // Everyone's answers to one question, in the order they are marked.
+    // Everyone's answers to one question, in the order they are marked. Blind rounds go by code, because row
+    // ids follow the candidate list.
     getAnswers: build.query({
       query: (question) => ({
         url: `marks/get_status_by_question/${question}/`,
       }),
       transformResponse: ({ checked, unchecked }) =>
-        [...checked, ...unchecked].sort((a, b) => a.id - b.id),
+        [...checked, ...unchecked].sort((a, b) =>
+          a.candidate_code
+            ? a.candidate_code.localeCompare(b.candidate_code)
+            : a.id - b.id,
+        ),
       providesTags: ["Answer"],
     }),
     // On success, or a collision (409), puts the server's version into the list without refetching it.

@@ -103,7 +103,7 @@ Users can't be changed through the API. They come from Channel i, or from `manag
 
 New code fetches through RTK Query in [`frontend/src/services/api.js`](../frontend/src/services/api.js). Each endpoint lists the tags it provides or invalidates, so a change (adding a season, say) refetches every list that shows it, and two components asking for the same thing share one request. The Home page and the sidebar's season picker are the worked example: see `components/dashboard/` and its test, `SeasonCards.test.js`.
 
-The Marking page (`components/assessment/`) uses it too. A mark shows as saved while the request is on its way, and `useMarkSaver.js` keeps it in `localStorage` until the server has it, so a failed save can be retried even after a reload.
+The Marking page (`components/assessment/`) uses it too. A mark shows as saved while the request is on its way, and `useMarkSaver.js` keeps it in `localStorage` until the server has it, so a failed save can be retried, and is sent again after a reload.
 
 The other pages still use the older pattern: a function in `src/requests/` that fetches with `BackendClient` and stores the result in a slice in `src/features/`. Each page is its own issue to move over; when you move one, delete the request file and the slice it filled once nothing else uses them.
 
@@ -115,11 +115,14 @@ The frontend opens websockets to `/ws/`, routed in [`backend/Inbound/asgi.py`](.
 | --- | --- |
 | `/ws/anchor` | Tells the season page that marks changed |
 | `/ws/panelws/` | Tells the panels pages that a panel changed |
+| `/ws/marking/<question>/` | Who is marking which answer of a question, and each mark as it's saved. Only for members who can see the season's marks |
 | `/ws/chat/<room>/` | Chat. Room `0` is everyone, otherwise a panel's id |
 
 In the frontend, every component listens through one hook, `useSocket(channel, onMessage)` in [`frontend/src/hooks/useSocket.js`](../frontend/src/hooks/useSocket.js). It opens the socket when the component mounts, closes it when the component unmounts, and returns a `send` function. The channel names and functions that read each kind of message are in [`socketEvents.js`](../frontend/src/hooks/socketEvents.js). Never call `new WebSocket` in a component.
 
 Only logged-in users can connect. On your laptop, messages go through an in-memory channel layer inside `runserver`. On a server with more than one process, set `REDIS_URL`.
+
+On the marking channel, each marker's page says which answer it has open every 20 seconds, and `useMarkingRoom.js` forgets anyone it hasn't heard from for 45. The server keeps no list, so a closed laptop can't leave an answer locked. Messages carry the mark row's id and never the candidate. If two people do save the same answer, `expected_marked_at` catches it (see [Marking one answer](#marking-one-answer)).
 
 ## Logging in
 

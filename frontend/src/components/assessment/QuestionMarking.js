@@ -1,6 +1,6 @@
 // Marking one question: the answers on the left, the open answer in the middle, its marks on the right.
-import { useMemo, useRef, useState } from "react";
-import { Box, Button, Card, Link, Typography } from "@mui/material";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Box, Button, Card, Link, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { PageHeader, ProgressRow } from "../../design/components";
@@ -20,6 +20,7 @@ import {
 } from "./marks";
 import useMarkSaver from "./useMarkSaver";
 import useMarkingKeys from "./useMarkingKeys";
+import useMarkingRoom from "./useMarkingRoom";
 
 function markers(question, username) {
   const others = question.asignee
@@ -74,6 +75,10 @@ export default function QuestionMarking({
     ...startDraft(current, rubric),
     ...(entry && { base: entry.body.expected_marked_at }),
   };
+  const { others, settled } = useMarkingRoom(question.id, current.id, username);
+  const colleague = others.get(current.id);
+  // Someone saved this answer after we started typing on it.
+  const overtaken = drafts[current.id] && current.marked_at !== draft.base;
   const activeLine = Math.min(line, rubric.length - 1);
   const collidedId = Object.keys(unsaved).find(
     (id) => unsaved[id].status === "collided",
@@ -138,11 +143,15 @@ export default function QuestionMarking({
   }
 
   function goToNext(from, message) {
-    const next = nextUnmarked(from, current.id);
+    // Go past answers someone else has open, so two markers never land on the same one.
+    const next = nextUnmarked(from, current.id, others);
     if (next) open(next.id, message);
     else {
       setTyping(false);
-      setNote(`${message} That was the last unmarked answer.`.trim());
+      const why = nextUnmarked(from, current.id)
+        ? "Someone else is on every answer that's left."
+        : "That was the last unmarked answer.";
+      setNote(`${message} ${why}`.trim());
     }
   }
 
@@ -150,6 +159,15 @@ export default function QuestionMarking({
     if (nextUnmarked(answers, current.id)) goToNext(answers, "");
     else setNote("There is no other unmarked answer.");
   }
+
+  // The answer picked on arrival may already be taken. Move on once, unless the marker has started.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!settled || arrived.current) return;
+    arrived.current = true;
+    const started = Object.keys(drafts).length > 0 || current.marks !== null;
+    if (colleague && !started) goToNext(answers, "");
+  });
 
   function saveAndNext() {
     if (entry?.status === "saving") {
@@ -251,6 +269,7 @@ export default function QuestionMarking({
             filter={filter}
             onFilter={setFilter}
             shown={shown}
+            others={others}
             onOpen={open}
             onRetry={(id) => save(id, unsaved[id].body)}
           />
@@ -285,6 +304,18 @@ export default function QuestionMarking({
             </Button>
           </Box>
           <Box sx={{ p: 2.5 }}>
+            {overtaken ? (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {current.marked_by?.name ?? "Someone else"} just saved this
+                answer. If you save yours, you can choose which to keep.
+              </Alert>
+            ) : (
+              colleague && (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  {colleague} is marking this answer.
+                </Alert>
+              )
+            )}
             <Typography
               variant="subtitle2"
               component="h3"

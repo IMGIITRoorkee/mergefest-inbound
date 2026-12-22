@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.db.models import Q
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 FOURTH_YEAR = "4th year"
@@ -44,6 +45,26 @@ def with_visible_marks(user, queryset, season):
     if role(user) == THIRD_YEAR:
         return queryset.filter(**{f"{season}__session__lt": oldest_season_hidden_from_3rd_years()})
     return queryset.none()
+
+
+def is_blind(rnd):
+    """Whether the round is being marked without names.
+
+    If it is, no response has its marks together with a candidate's name or id.
+    """
+    return rnd.blind_marking and rnd.type == "T"
+
+
+def blind_rounds(rnd):
+    """is_blind() as a filter. `rnd` is the lookup path to the round."""
+    return Q(**{f"{rnd}__blind_marking": True, f"{rnd}__type": "T"})
+
+
+class FourthYearsOnly(BasePermission):
+    """4th years only."""
+
+    def has_permission(self, request, view):
+        return role(request.user) == FOURTH_YEAR
 
 
 class SeniorsOnly(BasePermission):

@@ -14,7 +14,8 @@ from mainapp.serializers import QuestionStatusDefaultSerializer
 from mainapp.serializers import SectionDefaultSerializer
 from mainapp.serializers import QuestionDefaultSerializer
 from mainapp.serializers import CandidateDefaultSerializer
-from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads, can_see_marks
+from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads
+from mainapp.permissions import blind_rounds, can_see_marks, is_blind
 from mainapp.models import Round
 
 from django_filters.rest_framework import DjangoFilterBackend
@@ -23,21 +24,27 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.decorators import permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework import status
 from django.shortcuts import get_object_or_404
+from django.db.models import Case, F, Value, When
 import rest_framework.permissions as drf_permissions
 import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import recalculate
+from mainapp.blind import check_names_are_shown
 
 
 class RoundInfoViewSet(viewsets.ModelViewSet):
-    queryset = Round_Info.objects.select_related("round__season")
+    # Sorting a blind round's names by marks would give the marks away, so its rows count as unmarked there.
+    queryset = Round_Info.objects.select_related("round__season").annotate(
+        shown_marks=Case(When(blind_rounds("round"), then=Value(None)), default=F("_marks_obtained"))
+    )
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "round", "panel", "marks_obtained"]
     filterset_fields = ["student", "round", "panel"]
-    ordering = ["-_marks_obtained"]
+    ordering = ["-shown_marks"]
     permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
@@ -66,6 +73,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             return Response("the student is exterminated")
         else:
             if serializer.is_valid():
+                check_names_are_shown([serializer.validated_data])
                 serializer.save()
                 section_objects = Section.objects.filter(round=request.data["round"])
                 section_serializer = SectionDefaultSerializer(section_objects, many=True)
@@ -90,6 +98,8 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     @action(methods=["POST"], detail=False, url_name="multiple_create/")
     def multiple_create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data, many=True)
+        if serializer.is_valid():
+            check_names_are_shown(serializer.validated_data)
         try:
             serializer.is_valid(raise_exception=True)
             self.perform_create(serializer)
@@ -130,6 +140,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     )
     def get_marks_by_round(self, request, round_id):
         filter_field = self.request.query_params.get("filter-field")
+        blind = is_blind(get_object_or_404(Round, pk=round_id))
         percent = int(self.request.query_params.get("percent"))
         finalData = []
         round_filtered_objects = self.rows_with_visible_marks(round_id).order_by("student")
@@ -142,24 +153,33 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             )[:required_students]
         else:
             round_pfiltered_objects = round_filtered_objects
+        if blind:
+            # Not in the candidates' order, which would show whose code is whose.
+            round_pfiltered_objects = sorted(round_pfiltered_objects, key=lambda info: info.blind_code)
 
         round_data = RoundInfoSerializer(round_pfiltered_objects, many=True, context={"request": request})
-        for round in round_data.data:
+        for info, round in zip(round_pfiltered_objects, round_data.data):
             section_data = {}
-            sectional_marks = Sectional_Marks.objects.filter(
+            mark_ids = {}
+            sectional_marks = Sectional_Marks.objects.select_related("section__round").filter(
                 section__round=round_id, student=round["student"]["id"]
             )
             include = True
             sectionSerializer = SectionalMarksSerializer(sectional_marks, many=True)
-            section_data["id"] = round["id"]
-            section_data["student_name"] = round["student"]["name"]
-            section_data["student_id"] = round["student"]["id"]
-            section_data["is_exterminated"] = round["student"]["is_exterminated"]
-            section_data["total_marks"] = round["_marks_obtained"]
+            if blind:
+                # The grid saves marks by their own ids, as it can't look them up by candidate.
+                section_data["candidate_code"] = info.blind_code
+                section_data["mark_ids"] = mark_ids
+            else:
+                section_data["id"] = round["id"]
+                section_data["student_name"] = round["student"]["name"]
+                section_data["student_id"] = round["student"]["id"]
+                section_data["is_exterminated"] = round["student"]["is_exterminated"]
+            section_data["total_marks"] = info._marks_obtained
 
             for section in sectionSerializer.data:
-                question_objects = Question_Status.objects.filter(
-                    question__section=section["section"]["id"], student=section["student"]["id"]
+                question_objects = Question_Status.objects.select_related("question__section__round").filter(
+                    question__section=section["section"]["id"], student=info.student_id
                 )
                 question_data = QuestionStatusSerializer(question_objects, many=True)
                 section_data[section["section"]["name"]] = section["marks"]
@@ -177,6 +197,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
 
                 for question in question_data.data:
                     section_data[question["question"]["id"]] = question["marks"]
+                    mark_ids[question["question"]["id"]] = question["id"]
                     if filter_field == question["question"]["id"]:
                         question_marks_objects = Question_Status.objects.filter(
                             question=question["question"]["id"]
@@ -206,7 +227,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         round_data = RoundInfoSerializer(round_filtered_objects, many=True, context={"request": request})
         for round in round_data.data:
             section_data = {}
-            sectional_marks = Sectional_Marks.objects.filter(
+            sectional_marks = Sectional_Marks.objects.select_related("section__round").filter(
                 section__round=round_id, student=round["student"]["id"]
             )
             sectionSerializer = SectionalMarksSerializer(sectional_marks, many=True)
@@ -217,15 +238,20 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             section_data["submission_link"] = round["submission_link"]
             if round["panel"] is not None:
                 section_data["panel"] = round["panel"]["location"]
-            section_data["total_marks"] = round["_marks_obtained"]
-            for section in sectionSerializer.data:
-                section_data[section["section"]["name"]] = section["marks"]
+            if "_marks_obtained" in round:
+                section_data["total_marks"] = round["_marks_obtained"]
+                for section in sectionSerializer.data:
+                    section_data[section["section"]["name"]] = section["marks"]
             finalData.append(section_data)
 
         return Response(finalData)
 
     def update(self, request, pk, *args, **kwargs):
         object = self.get_object()
+        if is_blind(object.round) and ("round" in request.data or "student" in request.data):
+            raise ValidationError(
+                {"detail": f"Show names in {object.round.name} before moving its candidates."}
+            )
         serializer = RoundInfoDefaultSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():

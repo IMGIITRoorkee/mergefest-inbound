@@ -119,3 +119,58 @@ test("mobile keeps names and checkboxes aligned while the scores scroll", async 
   expect(before[0]).toBe(before[1]);
   expect(before[0]).toBeGreaterThan(check[0]);
 });
+
+test("apply a cut, change sort order and move only new candidates", async ({
+  page,
+}) => {
+  const noErrors = watchForErrors(page);
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await page.getByRole("button", { name: "Shortlist", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Percent" }).fill("50");
+  await page.getByText("Apply cut").click();
+  await expect(page.getByText(/Top 50% by Total · 15 in/)).toBeVisible();
+  await page.getByRole("button", { name: "Go to next page" }).click();
+  await expect(page.locator(".boundary")).toHaveCount(1);
+  await page.getByRole("columnheader", { name: /^Candidate/ }).click();
+  await expect(page.locator(".boundary")).toHaveCount(0);
+  await page.getByText("Select shortlist").click();
+  await expect(page.getByText("15 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Move 3 to Tech interview" }).click();
+  await expect(
+    page.getByRole("tab", { name: /Tech interview\s*15/ }),
+  ).toBeVisible();
+  await expect(page.getByText("15 selected")).toHaveCount(0);
+  noErrors();
+});
+
+test("mobile editing distinguishes an unmarked answer from zero", async ({
+  page,
+}) => {
+  const noErrors = watchForErrors(page);
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = page.getByRole("row").filter({ hasText: "Ira Yadav" });
+  const cell = row.locator('[data-field^="q"]').first();
+  const original = await cell.innerText();
+  const edit = async (value) => {
+    await cell.dblclick();
+    const input = cell.locator("input");
+    await input.fill(value);
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/marks/"),
+    );
+    await input.press("Enter");
+    expect((await saved).status()).toBe(200);
+    await expect(cell).toHaveText(value || "Not marked");
+  };
+  await edit("");
+  await expect(page.getByText(/1 answer not marked/)).toBeVisible();
+  await edit("0");
+  await expect(page.getByText(/0 answers not marked/)).toBeVisible();
+  await edit(original);
+  noErrors();
+});

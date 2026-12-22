@@ -88,6 +88,7 @@ export function roundColumns(sections, kind, small) {
         !children.length,
       ),
     );
+    columns.at(-1).description = section.name + " total";
     children.push({ field: section.field });
     groups.push({
       groupId: section.field,
@@ -119,6 +120,11 @@ export function gridStyle(t, small) {
     },
     '& [data-field="total_marks"]': { backgroundColor: t.accentSoft },
     "& .MuiCheckbox-root.Mui-checked": { color: t.accent },
+    "& .qualified .MuiDataGrid-cell": { backgroundColor: t.accentSoft },
+    "& .boundary .MuiDataGrid-cell": {
+      borderBottom: size.divider,
+      borderColor: t.accent,
+    },
     ...(small && {
       '& [data-field="__check__"]': { ...fixed, left: 0 },
       '& [data-field="student_name"]': { ...fixed, left: size.checkbox },

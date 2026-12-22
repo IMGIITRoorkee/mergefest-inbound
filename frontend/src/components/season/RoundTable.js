@@ -1,3 +1,6 @@
+import PercentagePopOver from "./PercentagePopOver";
+import { CutSummary, RoundActions } from "./RoundActions";
+import getRoundList from "../../requests/getRoundList";
 import { useState, useEffect, useMemo, useReducer } from "react";
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from "@mui/x-data-grid";
 import { useDispatch, useSelector } from "react-redux";
@@ -8,7 +11,7 @@ import QuestionPaperModal from "./QuestionPaperModal";
 import BackendClient from "../../BackendClient";
 import SectionAddModal from "./SectionAddModal";
 import { setOpen as openSection } from "../../features/sectionAddModalSlice";
-import { firstPage } from "../grid";
+import { firstPage, selectedRows } from "../grid";
 import useSocket from "../../hooks/useSocket";
 import { channels } from "../../hooks/socketEvents";
 import { PageHeader } from "../../design/components";
@@ -20,7 +23,21 @@ export default function RoundTable({ round, next, children }) {
   const navigate = useNavigate();
   const theme = useTheme();
   const small = useMediaQuery(theme.breakpoints.down("sm"));
+  const [criteria, setCriteria] = useState({
+    field: "total_marks",
+    percent: 100,
+  });
+  const [applied, setApplied] = useState(false);
+  const [sort, setSort] = useState([{ field: "total_marks", sort: "desc" }]);
+  const [filtered, setFiltered] = useState(false);
+  const [selection, setSelection] = useState({
+    type: "include",
+    ids: new Set(),
+  });
+  const clear = () => setSelection({ type: "include", ids: new Set() });
+  const paperOpen = useSelector((state) => state.questionPaperModal.open);
   const [grid, setGrid] = useState(null);
+  const [actionError, setActionError] = useState("");
   const [error, setError] = useState("");
   const [revision, reload] = useReducer((n) => n + 1, 0);
   const sections = useSelector((state) => state.section.sectionData);
@@ -28,7 +45,11 @@ export default function RoundTable({ round, next, children }) {
   useEffect(() => {
     let active = true;
     BackendClient.get("round_candidates/get_marks_by_round/" + round.id + "/", {
-      params: { summary: 1 },
+      params: {
+        summary: 1,
+        percent: criteria.percent,
+        "filter-field": criteria.field,
+      },
     })
       .then(({ data }) => {
         if (active) {
@@ -42,7 +63,7 @@ export default function RoundTable({ round, next, children }) {
     return () => {
       active = false;
     };
-  }, [round.id, revision, sections]);
+  }, [round.id, revision, sections, criteria]);
 
   const { columns, groups } = useMemo(
     () => roundColumns(grid?.sections, round.type, small),
@@ -58,13 +79,28 @@ export default function RoundTable({ round, next, children }) {
   );
   const visible = Boolean(grid?.sections);
   const rows = grid?.rows ?? [];
+  const selected = selectedRows(selection, rows);
+  const cut =
+    applied &&
+    grid?.cut?.field === criteria.field &&
+    grid.cut.percent === criteria.percent
+      ? grid.cut
+      : null;
+  const qualified = new Set(cut?.ids);
+  const ranked =
+    !filtered && sort[0]?.sort === "desc" && sort[0].field === cut?.field;
+  const boundary = ranked ? cut.ids.at(-1) : null;
   async function save(row, previous) {
     const field = Object.keys(row).find((key) => row[key] !== previous[key]);
     if (!field) return row;
     const endpoint = field.startsWith("q") ? "marks" : "sectional_marks";
-    await BackendClient.patch(endpoint + "/" + row.records[field] + "/", {
-      marks: row[field] ?? null,
-    });
+    await BackendClient.patch(
+      endpoint + "/" + row.records[field] + "/",
+      {
+        marks: row[field] ?? null,
+      },
+      { withXSRFToken: true },
+    );
     reload();
     return row;
   }
@@ -79,7 +115,10 @@ export default function RoundTable({ round, next, children }) {
             ? [
                 fields.length + " questions",
                 ...(maximum ? [maximum + " marks"] : []),
-                missing + " answers not marked",
+                missing +
+                  (missing === 1
+                    ? " answer not marked"
+                    : " answers not marked"),
               ]
             : []),
         ]}
@@ -108,8 +147,34 @@ export default function RoundTable({ round, next, children }) {
       {visible && (
         <>
           <QuestionPaperModal />
-          <SectionAddModal />
+          {!paperOpen && <SectionAddModal />}
         </>
+      )}
+      {visible && (
+        <Box sx={{ my: 1 }}>
+          <PercentagePopOver
+            columns={columns}
+            value={criteria}
+            onApply={(value) => {
+              clear();
+              setApplied(true);
+              setCriteria(value);
+              setSort([{ field: value.field, sort: "desc" }]);
+            }}
+          />
+          {cut && (
+            <CutSummary
+              grid={grid}
+              columns={columns}
+              onSelect={() => setSelection({ type: "include", ids: qualified })}
+            />
+          )}
+        </Box>
+      )}
+      {actionError && (
+        <Alert severity="error" onClose={() => setActionError("")}>
+          {actionError}
+        </Alert>
       )}
       {error && (
         <Alert
@@ -140,8 +205,24 @@ export default function RoundTable({ round, next, children }) {
           pageSizeOptions={[10]}
           initialState={{
             ...firstPage(10),
-            sorting: { sortModel: [{ field: "total_marks", sort: "desc" }] },
           }}
+          sortModel={visible ? sort : []}
+          onSortModelChange={setSort}
+          onFilterModelChange={(model) =>
+            setFiltered(
+              Boolean(model.items.length || model.quickFilterValues?.length),
+            )
+          }
+          getRowClassName={({ id }) =>
+            qualified.has(id)
+              ? id === boundary
+                ? "qualified boundary"
+                : "qualified"
+              : ""
+          }
+          rowSelectionModel={selection}
+          onRowSelectionModelChange={setSelection}
+          disableRowSelectionExcludeModel
           checkboxSelection
           disableRowSelectionOnClick
           disableVirtualization={small}
@@ -156,6 +237,19 @@ export default function RoundTable({ round, next, children }) {
           showToolbar={visible}
         />
       </Box>
+      {visible && selected.length > 0 && (
+        <RoundActions
+          selected={selected}
+          next={next}
+          season={round.season.id}
+          onClear={clear}
+          onError={setActionError}
+          onRefresh={() => {
+            reload();
+            getRoundList()(dispatch, round.season.id);
+          }}
+        />
+      )}
     </>
   );
 }

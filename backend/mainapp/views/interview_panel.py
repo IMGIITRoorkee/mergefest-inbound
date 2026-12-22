@@ -1,5 +1,7 @@
 from rest_framework import viewsets
-from mainapp.models import Interview_Panel
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from mainapp.models import Interview_Panel, Round_Info
 from mainapp.serializers import InterviewPanelSerializer
 from mainapp.serializers import InterviewPanelDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
@@ -42,6 +44,37 @@ class InterviewPanelViewSet(viewsets.ModelViewSet):
             serializer.save()
         else:
             return Response("wrong parameters")
+        self.notify_panel(pk)
+        return Response(serializer.data)
+
+    @action(methods=["post"], detail=True)
+    @transaction.atomic
+    def end_interview(self, request, pk=None):
+        panel = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
+        self.check_object_permissions(request, panel)
+        if panel.current_student_id is None or panel.current_round_id is None:
+            return Response({"detail": "No interview is running."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            result = Round_Info.objects.select_for_update().get(
+                student_id=panel.current_student_id, round_id=panel.current_round_id
+            )
+        except Round_Info.DoesNotExist:
+            return Response(
+                {"detail": "No result exists for this round."}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        panel.current_student = None
+        panel.current_round = None
+        panel.start_time = None
+        panel.save(update_fields=["current_student", "current_round", "start_time"])
+        result.panel = panel
+        result.save(update_fields=["panel"])
+        transaction.on_commit(lambda: self.notify_panel(pk))
+        return Response(self.get_serializer(panel).data)
+
+    @staticmethod
+    def notify_panel(pk):
         channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)(
             "Panel",
@@ -51,4 +84,3 @@ class InterviewPanelViewSet(viewsets.ModelViewSet):
                 "panel": pk,
             },
         )
-        return Response(serializer.data)

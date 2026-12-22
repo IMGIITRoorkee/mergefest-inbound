@@ -6,13 +6,11 @@ import {
   FormControl,
   MenuItem,
 } from "@mui/material";
-import { height } from "@mui/system";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
 import BackendClient from "../../BackendClient";
 import {
-  setOpen,
   setStudent,
   setRound,
   setStudentData,
@@ -20,46 +18,41 @@ import {
   setSectionData,
   setMarksData,
 } from "../../features/panelModalSlice";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import getRoundList from "../../requests/getRoundList";
 import { resetTimer } from "../../features/panelModalSlice";
 import useSocket from "../../hooks/useSocket";
 import { channels, readPanelEvent } from "../../hooks/socketEvents";
 
 export default function BeginPanelModal(props) {
-  const rounds_request = getRoundList();
-
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.theme.theme);
   const rounds = useSelector((state) => state.roundTab.roundData);
   const [studentList, changeStudentList] = useState([]);
   useEffect(() => {
-    rounds_request(dispatch, props.season_id);
-  }, []);
-  // Another member changed this panel: show its current round and candidate.
-  useSocket(channels.panels, (data) => {
+    getRoundList()(dispatch, props.season_id);
+  }, [dispatch, props.season_id]);
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    reset,
+    formState: { isSubmitting },
+  } = useForm({ defaultValues: { student: "", round: "" } });
+
+  // Only follow panel assignments while choosing the next interview.
+  useSocket(props.open && !isSubmitting ? channels.panels : null, (data) => {
     const event = readPanelEvent(data);
-    if (event.kind === "panel" && event.panel == props.id) {
-      BackendClient.get("panels/" + props.id + "/").then((res1) => {
-        setValue("round", res1.data.current_round.id);
-        BackendClient.get(
-          "round_candidates/?round=" + res1.data.current_round.id,
-        ).then((res) => {
-          let List = [];
-          for (let x in res.data) {
-            List.push(res.data[x].student);
-          }
-          changeStudentList(List);
-          setValue("student", res1.data.current_student.id);
-        });
-      });
+    if (event.kind === "panel" && String(event.panel) === String(props.id)) {
+      loadAssignment();
     }
   });
   const handleClose = () => {
     props.setOpen(false);
   };
   const onSubmit = async (data) => {
-    let current_date = new Date();
+    if (!data.student || !data.round) return;
+    const current_date = new Date();
     dispatch(setStudent(data.student));
     dispatch(setRound(data.round));
     let StudentData = await BackendClient.get(
@@ -89,40 +82,34 @@ export default function BeginPanelModal(props) {
       return res.data;
     });
     dispatch(setMarksData(marksData));
-    BackendClient.patch("panels/" + props.id + "/", {
-      current_student: data.student,
-      start_time: current_date,
-      current_round: data.round,
-    });
+    await BackendClient.patch(
+      "panels/" + props.id + "/",
+      { current_student: data.student, start_time: current_date, current_round: data.round },
+      { withXSRFToken: true },
+    );
+    reset();
+    changeStudentList([]);
     handleClose();
     dispatch(resetTimer());
   };
-  const {
-    control,
-    handleSubmit,
-    setValue,
-    formState: { errors },
-  } = useForm({
-    defaultValues: {
-      student: null,
-      round: null,
-    },
-  });
+  const loadAssignment = useCallback(async () => {
+    const { data } = await BackendClient.get(`panels/${props.id}/`);
+    if (!data.current_round || !data.current_student) {
+      reset();
+      changeStudentList([]);
+      return;
+    }
+    const candidates = await BackendClient.get(
+      `round_candidates/?round=${data.current_round.id}`,
+    );
+    changeStudentList(candidates.data.map((row) => row.student));
+    setValue("round", data.current_round.id);
+    setValue("student", data.current_student.id);
+  }, [props.id, reset, setValue]);
+
   useEffect(() => {
-    BackendClient.get("panels/" + props.id + "/").then((res1) => {
-      setValue("round", res1.data.current_round.id);
-      BackendClient.get(
-        "round_candidates/?round=" + res1.data.current_round.id,
-      ).then((res) => {
-        let List = [];
-        for (let x in res.data) {
-          List.push(res.data[x].student);
-        }
-        changeStudentList(List);
-        setValue("student", res1.data.current_student.id);
-      });
-    });
-  }, []);
+    loadAssignment();
+  }, [loadAssignment]);
   return (
     <Modal open={props.open} onClose={handleClose}>
       <Box
@@ -251,6 +238,7 @@ export default function BeginPanelModal(props) {
             <input
               type="submit"
               value="begin"
+              disabled={isSubmitting}
               style={{ backgroundColor: themes[theme].secondary.main }}
             />
           </form>

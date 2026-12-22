@@ -23,7 +23,7 @@ export default function SeasonPage() {
     const userListRequest = getUserList();
     userListRequest(dispatch);
     dispatch(changeSeasonValue(id));
-    changeRoundValue(0);
+    dispatch(changeRoundValue(0));
   }, [id, dispatch]);
 
   return <Drawer content={<SeasonContent />} />;

@@ -11,17 +11,24 @@ async function openSeason(page) {
 }
 
 function totalOf(page, name) {
-  return page.getByRole("row").filter({ hasText: name }).locator('[data-field="total_marks"]');
+  return page
+    .getByRole("row")
+    .filter({ hasText: name })
+    .locator('[data-field="total_marks"] > div > span');
 }
 
-test("a 4th year sees candidates' CGs and the written test's totals", async ({ page }) => {
+test("a 4th year sees candidates' CGs and the written test's totals", async ({
+  page,
+}) => {
   const noErrors = watchForErrors(page);
   await signIn(page, USERS.fourthYear);
   await openSeason(page);
   await expect(page.getByRole("columnheader", { name: "CG" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Written test" }).click();
-  await expect(page.getByRole("columnheader", { name: "Total" })).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: /^Total\b/ }),
+  ).toBeVisible();
   await expect(totalOf(page, "Jatin Menon")).toHaveText("30");
   noErrors();
 });
@@ -29,15 +36,21 @@ test("a 4th year sees candidates' CGs and the written test's totals", async ({ p
 test("a 2nd year sees no CGs and no marks", async ({ page }) => {
   await signIn(page, USERS.secondYear);
   await openSeason(page);
-  await expect(page.getByRole("row").filter({ hasText: "Aditi Saxena" })).toBeVisible();
+  await expect(
+    page.getByRole("row").filter({ hasText: "Aditi Saxena" }),
+  ).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "CG" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Written test" }).click();
   await expect(page.getByText("No rows")).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Total" })).toHaveCount(0);
+  await expect(
+    page.getByRole("columnheader", { name: /^Total\b/ }),
+  ).toHaveCount(0);
 });
 
-test("a changed mark reaches an open page without a reload", async ({ page }) => {
+test("a changed mark reaches an open page without a reload", async ({
+  page,
+}) => {
   const noErrors = watchForErrors(page);
   await signIn(page, USERS.fourthYear);
   await openSeason(page);
@@ -48,17 +61,23 @@ test("a changed mark reaches an open page without a reload", async ({ page }) =>
   // Find one of Jatin Menon's marked answers in the written test.
   const request = page.context().request;
   const sid = new URL(page.url()).searchParams.get("sid");
-  const rounds = await (await request.get(`${API}rounds/?season=${sid}`)).json();
+  const rounds = await (
+    await request.get(`${API}rounds/?season=${sid}`)
+  ).json();
   const written = rounds.find((round) => round.name === "Written test");
   const table = await (
     await request.get(
-      `${API}round_candidates/get_marks_by_round/${written.id}/?percent=100&filter-field=total_marks`
+      `${API}round_candidates/get_marks_by_round/${written.id}/?percent=100&filter-field=total_marks`,
     )
   ).json();
   const jatin = table.find((row) => row.student_name === "Jatin Menon");
-  const question = Object.keys(jatin).find((key) => /^\d+$/.test(key) && jatin[key] !== null);
+  const question = Object.keys(jatin).find(
+    (key) => /^\d+$/.test(key) && jatin[key] !== null,
+  );
   const [answer] = await (
-    await request.get(`${API}marks/?student=${jatin.student_id}&question=${question}`)
+    await request.get(
+      `${API}marks/?student=${jatin.student_id}&question=${question}`,
+    )
   ).json();
 
   try {
@@ -69,4 +88,34 @@ test("a changed mark reaches an open page without a reload", async ({ page }) =>
     await patch(page, `marks/${answer.id}/`, { marks: answer.marks });
   }
   noErrors();
+});
+
+test("mobile keeps names and checkboxes aligned while the scores scroll", async ({
+  page,
+}) => {
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(totalOf(page, "Jatin Menon")).toHaveText("30");
+  const grid = page.locator(".MuiDataGrid-root");
+  const position = (field) =>
+    grid
+      .locator('[data-field="' + field + '"]')
+      .evaluateAll((cells) =>
+        cells.slice(0, 2).map((cell) => cell.getBoundingClientRect().x),
+      );
+  const before = await position("student_name");
+  const check = await position("__check__");
+  const total = await position("total_marks");
+  await grid
+    .locator(".MuiDataGrid-virtualScroller")
+    .evaluate((el) => (el.scrollLeft = 500));
+  await expect
+    .poll(async () => (await position("total_marks"))[1])
+    .toBeLessThan(total[1]);
+  expect(await position("student_name")).toEqual(before);
+  expect(await position("__check__")).toEqual(check);
+  expect(before[0]).toBe(before[1]);
+  expect(before[0]).toBeGreaterThan(check[0]);
 });

@@ -54,18 +54,6 @@ Reading marks never writes to the database.
 
 The shortlisting table comes from `GET /api/round_candidates/get_marks_by_round/<round>/?percent=50&filter-field=total_marks`. Its columns come from `GET /api/sections/get_section_groups/<round>/`.
 
-## Marking without names
-
-A 4th year can hide the names in a test round while it's marked (`PATCH /api/rounds/<id>/` with `blind_marking`). Each candidate in the round then has a random code like `T-482`, saved as `Round_Info.blind_code`. Codes never change once given, and each round has its own.
-
-While it's on:
-
-- A response with the round's marks has `candidate_code` and no name or candidate id. A response with a name has none of the round's marks. Every serializer asks `is_blind(round)` in `permissions.py`.
-- Asking for one candidate's marks (`?student=`) leaves the round out, and its rows are sorted by code, because the candidates' order would give the codes away.
-- Its candidates can't be moved to another round.
-
-`GET /api/rounds/<id>/blind_codes/` is for writing codes on answer sheets, and is the only response with codes and names together, even after names are shown. Whoever downloads it shouldn't mark that round. This keeps names out of sight. It doesn't stop a 4th year who goes looking, in `/admin/` for example.
-
 ## Who can do what
 
 All the rules are in [`backend/mainapp/permissions.py`](../backend/mainapp/permissions.py) and depend only on `User.year`.
@@ -78,7 +66,6 @@ All the rules are in [`backend/mainapp/permissions.py`](../backend/mainapp/permi
 | CGs | No | Yes | Yes |
 | Sections and questions | No | Read and change | Read and change |
 | Marks and totals | No | Only seasons at least two years old | Yes |
-| Marking a round without names, and its code list | No | No | Yes |
 | Waitlist, information to convey, chat | Read and change | Read and change | Read and change |
 
 - Detail requests check the existing object's permissions through `get_object()`. Mark creates apply the same check to every proposed row before saving. A mark's question or section and candidate are fixed once it is created.

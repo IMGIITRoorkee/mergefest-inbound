@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from django.db.models import Case, F, Q, Value, When
+from django.db.models import Q
 from rest_framework import viewsets
 from mainapp.models import Round_Info
 from mainapp.models import Sectional_Marks
@@ -11,8 +11,7 @@ from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from mainapp.serializers import CandidateDefaultSerializer
-from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads
-from mainapp.permissions import blind_rounds, can_see_marks, is_blind
+from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads, can_see_marks
 from mainapp.models import Round
 
 from django_filters.rest_framework import DjangoFilterBackend
@@ -21,7 +20,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.decorators import permission_classes
-from rest_framework.exceptions import ValidationError
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 import rest_framework.permissions as drf_permissions
@@ -29,18 +27,14 @@ import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import create_empty_marks, recalculate
-from mainapp.blind import check_names_are_shown
 
 
 class RoundInfoViewSet(viewsets.ModelViewSet):
-    # Sorting a blind round's names by marks would give the marks away, so its rows count as unmarked there.
-    queryset = Round_Info.objects.select_related("round__season").annotate(
-        shown_marks=Case(When(blind_rounds("round"), then=Value(None)), default=F("_marks_obtained"))
-    )
+    queryset = Round_Info.objects.select_related("round__season")
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "round", "panel", "marks_obtained"]
     filterset_fields = ["student", "round", "panel"]
-    ordering = ["-shown_marks"]
+    ordering = ["-_marks_obtained"]
     permission_classes = [SeniorsChangeEveryoneReads]
 
     def get_serializer_class(self):
@@ -69,7 +63,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             return Response("the student is exterminated")
         else:
             if serializer.is_valid():
-                check_names_are_shown([serializer.validated_data])
                 serializer.save()
                 create_empty_marks(request.data["student"], request.data["round"])
                 recalculate(request.data["round"])
@@ -79,8 +72,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     @action(methods=["POST"], detail=False, url_name="multiple_create/")
     def multiple_create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data, many=True)
-        if serializer.is_valid():
-            check_names_are_shown(serializer.validated_data)
         try:
             serializer.is_valid(raise_exception=True)
             self.perform_create(serializer)
@@ -113,19 +104,10 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             rows = rows.order_by("-_marks_obtained")[:limit]
 
         candidates = list(
-            rows.values(
-                "id",
-                "student_id",
-                "student__name",
-                "student__is_exterminated",
-                "_marks_obtained",
-                "blind_code",
-                blind=Case(When(blind_rounds("round"), then=Value(True)), default=Value(False)),
-            )
+            rows.values("id", "student_id", "student__name", "student__is_exterminated", "_marks_obtained")
         )
         if not candidates:
             return Response([])
-        blind = candidates[0]["blind"]
 
         sections = defaultdict(list)
         matching_sections = set()
@@ -149,28 +131,22 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
 
         # Question filters currently keep everyone. Changing that belongs to #2.
         questions = defaultdict(dict)
-        mark_ids = defaultdict(dict)
         scores = Question_Status.objects.filter(question__section__round_id=round_id)
-        for pk, student, section, question, score in scores.values_list(
-            "pk", "student_id", "question__section_id", "question_id", "marks"
+        for student, section, question, score in scores.values_list(
+            "student_id", "question__section_id", "question_id", "marks"
         ):
             questions[student, section][question] = score
-            mark_ids[student][question] = pk
 
         data = []
         for row in candidates:
             student = row["student_id"]
-            if blind:
-                # The grid saves marks by their own ids, as it can't look them up by candidate.
-                result = {"candidate_code": row["blind_code"], "mark_ids": mark_ids[student]}
-            else:
-                result = {
-                    "id": row["id"],
-                    "student_name": row["student__name"],
-                    "student_id": student,
-                    "is_exterminated": row["student__is_exterminated"],
-                }
-            result["total_marks"] = row["_marks_obtained"]
+            result = {
+                "id": row["id"],
+                "student_name": row["student__name"],
+                "student_id": student,
+                "is_exterminated": row["student__is_exterminated"],
+                "total_marks": row["_marks_obtained"],
+            }
             include = True
             for pk, section, name, score in sections[student]:
                 result[name] = score
@@ -179,9 +155,6 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
                 result.update(questions[student, section])
             if include:
                 data.append(result)
-        if blind:
-            # Not in the candidates' order, which would show whose code is whose.
-            data.sort(key=lambda result: result["candidate_code"])
 
         return Response(data)
 
@@ -197,7 +170,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         round_data = RoundInfoSerializer(round_filtered_objects, many=True, context={"request": request})
         for round in round_data.data:
             section_data = {}
-            sectional_marks = Sectional_Marks.objects.select_related("section__round").filter(
+            sectional_marks = Sectional_Marks.objects.filter(
                 section__round=round_id, student=round["student"]["id"]
             )
             sectionSerializer = SectionalMarksSerializer(sectional_marks, many=True)
@@ -208,20 +181,15 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             section_data["submission_link"] = round["submission_link"]
             if round["panel"] is not None:
                 section_data["panel"] = round["panel"]["location"]
-            if "_marks_obtained" in round:
-                section_data["total_marks"] = round["_marks_obtained"]
-                for section in sectionSerializer.data:
-                    section_data[section["section"]["name"]] = section["marks"]
+            section_data["total_marks"] = round["_marks_obtained"]
+            for section in sectionSerializer.data:
+                section_data[section["section"]["name"]] = section["marks"]
             finalData.append(section_data)
 
         return Response(finalData)
 
     def update(self, request, pk, *args, **kwargs):
         object = self.get_object()
-        if is_blind(object.round) and ("round" in request.data or "student" in request.data):
-            raise ValidationError(
-                {"detail": f"Show names in {object.round.name} before moving its candidates."}
-            )
         serializer = RoundInfoDefaultSerializer(object, data=request.data, partial=True)
 
         if serializer.is_valid():

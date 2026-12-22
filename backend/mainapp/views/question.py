@@ -46,10 +46,11 @@ class QuestionViewSet(viewsets.ModelViewSet):
         if serializer.is_valid():
             instance = serializer.save()
             section_info_objects = Sectional_Marks.objects.filter(section=request.data["section"])
-            for student_id in section_info_objects.values_list("student", flat=True):
+            section_info_serializer = SectionalMarksSerializer(section_info_objects, many=True)
+            for section_info in section_info_serializer.data:
                 question_marks_serializer = QuestionStatusDefaultSerializer(
                     data={
-                        "student": student_id,
+                        "student": section_info["student"]["id"],
                         "question": instance.id,
                     }
                 )

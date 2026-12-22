@@ -1,16 +1,40 @@
 import { Button, Typography } from "@mui/material";
 import { Box } from "@mui/system";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
 import themes from "../../theme";
-import { reset } from "../../features/panelModalSlice";
+import { reset, resetTimer } from "../../features/panelModalSlice";
 import BackendClient from "../../BackendClient";
 export default function Timer(props) {
   const theme = useSelector((state) => state.theme.theme);
-  const round = useSelector((state) => state.panelModal.round);
-  const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
+  const [ending, setEnding] = useState(false);
+  const [error, setError] = useState("");
+
+  async function endRound() {
+    if (ending) return;
+    setEnding(true);
+    setError("");
+    try {
+      const response = await BackendClient.post(
+        `panels/${props.id}/end_interview/`,
+        undefined,
+        { withXSRFToken: true },
+      );
+      if (response.status !== 200) {
+        setError("Could not end the interview. Please try again.");
+        return;
+      }
+      dispatch(reset());
+      dispatch(resetTimer());
+      props.setModalOpen(true);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Could not end the interview. Please try again.");
+    } finally {
+      setEnding(false);
+    }
+  }
+
   return (
     <Box
       sx={{
@@ -27,26 +51,14 @@ export default function Timer(props) {
       <Button
         variant="contained"
         color="red"
-        onClick={() => {
-          dispatch(reset());
-          BackendClient.patch("panels/" + props.id + "/", {
-            current_student: null,
-            current_round: null,
-            start_time: null,
-          });
-          BackendClient.get(
-            `round_candidates/?student=${student}&round=${round}`
-          ).then((res) => {
-            BackendClient.patch(`round_candidates/${res.data[0].id}/`, {
-              panel: props.id,
-            });
-          });
-
-          props.setModalOpen(true);
-        }}
+        disabled={ending}
+        onClick={endRound}
       >
-        <Typography sx={{ color: "#ffffff" }}>End Round</Typography>
+        <Typography sx={{ color: "#ffffff" }}>
+          {ending ? "Ending…" : "End Round"}
+        </Typography>
       </Button>
+      {error && <Typography role="alert">{error}</Typography>}
     </Box>
   );
 }

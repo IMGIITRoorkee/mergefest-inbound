@@ -14,13 +14,32 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend on Python ${{ matrix.python }}
+    name: Backend on Python ${{ matrix.python }} (${{ matrix.database }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.13"]
+        include:
+          - python: "3.10"
+            database: SQLite
+          - python: "3.13"
+            database: Postgres
+    services:
+      postgres:
+        # An empty image disables the service on the SQLite runner.
+        image: ${{ matrix.database == 'Postgres' && 'postgres:17' || '' }}
+        env:
+          POSTGRES_DB: inbound
+          POSTGRES_USER: inbound
+          POSTGRES_PASSWORD: inbound
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inbound -d inbound"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -32,6 +51,10 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: backend/requirements*.txt
+
+      - name: Configure Postgres connection
+        if: matrix.database == 'Postgres'
+        run: echo 'DATABASE_URL=postgres://inbound:inbound@127.0.0.1:5432/inbound' >> "$GITHUB_ENV"
 
       - name: Install
         run: pip install -r requirements-dev.txt

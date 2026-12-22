@@ -16,6 +16,9 @@ erDiagram
     Section ||--o{ Sectional_Marks : ""
     Candidate ||--o{ Question_Status : ""
     Question ||--o{ Question_Status : ""
+    Question ||--o{ RubricLine : "marked on"
+    RubricLine ||--o{ RubricMark : ""
+    Question_Status ||--o{ RubricMark : ""
     Season ||--o{ Interview_Panel : has
     Interview_Panel }o--o{ User : members
     Round_Info }o--o| Interview_Panel : "interviewed by"
@@ -33,6 +36,7 @@ erDiagram
 | `Candidate` | A student who applied. `is_exterminated` means they're out |
 | `Round_Info` | A candidate in a round: total marks, normalised marks, remarks, panel, project link |
 | `Sectional_Marks`, `Question_Status` | A candidate's marks for one section or question |
+| `RubricLine`, `RubricMark` | One line of a question's rubric, and an answer's marks for it |
 | `Interview_Panel` | A room with members, and who they're interviewing right now |
 | `Waitlist` | Candidates waiting for a panel in a round |
 | `InfoToConvey` | Something a candidate has to be told, and whether they have been |
@@ -53,6 +57,14 @@ Reading marks never writes to the database.
 - Normalised marks are z-scores: (marks − mean) ÷ standard deviation, among the candidates who have marks. Unmarked candidates have none.
 
 The shortlisting table comes from `GET /api/round_candidates/get_marks_by_round/<round>/?percent=50&filter-field=total_marks`. Its columns come from `GET /api/sections/get_section_groups/<round>/`.
+
+### Marking one answer
+
+`PATCH /api/marks/<id>/` saves one answer, in [`backend/mainapp/marking.py`](../backend/mainapp/marking.py). It takes `comment` and either `marks` or `rubric_marks: [{line, marks}]`.
+
+- Marks are whole numbers from 0 to the question's max marks. Anything else gets 400 with the reason.
+- A rubric is optional. Its lines must add up to the question's max marks, so `PUT /api/questions/<id>/rubric/` replaces all of them together. With a rubric, the answer's marks are the sum of its lines. Typing a total instead (in the marks grid) clears the lines.
+- Each save records `marked_by` and `marked_at`. Send the `marked_at` you started from as `expected_marked_at`, and if someone changed the answer since, you get 409 with their version in `saved` and nothing is overwritten.
 
 ## Marking without names
 

@@ -36,6 +36,10 @@ admin.site.register(Question)
 
 admin.site.register(Round_Info)
 
+admin.site.register(RubricLine)
+
+admin.site.register(RubricMark)
+
 admin.site.register(Round)
 
 admin.site.register(Season)

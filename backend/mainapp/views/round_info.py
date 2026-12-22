@@ -3,18 +3,13 @@ from collections import defaultdict
 from django.db.models import Q
 from rest_framework import viewsets
 from mainapp.models import Round_Info
-from mainapp.models import Section
 from mainapp.models import Sectional_Marks
 from mainapp.models import Question_Status
-from mainapp.models import Question
 from mainapp.models import Candidate
 from mainapp.serializers.round_info import RoundInfoSerializer
 from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
-from mainapp.serializers import QuestionStatusDefaultSerializer
-from mainapp.serializers import SectionDefaultSerializer
-from mainapp.serializers import QuestionDefaultSerializer
 from mainapp.serializers import CandidateDefaultSerializer
 from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads, can_see_marks
 from mainapp.models import Round
@@ -31,7 +26,7 @@ import rest_framework.permissions as drf_permissions
 import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
-from mainapp.marks import recalculate
+from mainapp.marks import create_empty_marks, recalculate
 
 
 class RoundInfoViewSet(viewsets.ModelViewSet):
@@ -69,22 +64,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         else:
             if serializer.is_valid():
                 serializer.save()
-                section_objects = Section.objects.filter(round=request.data["round"])
-                section_serializer = SectionDefaultSerializer(section_objects, many=True)
-                for section in section_serializer.data:
-                    sectional_marks_serializer = SectionalMarksDefaultSerializer(
-                        data={"student": request.data["student"], "section": section["id"], "marks": 0}
-                    )
-                    if sectional_marks_serializer.is_valid():
-                        sectional_marks_serializer.save()
-                    question_objects = Question.objects.filter(section=section["id"])
-                    question_serializer = QuestionDefaultSerializer(question_objects, many=True)
-                    for question in question_serializer.data:
-                        question_status_serializer = QuestionStatusDefaultSerializer(
-                            data={"question": question["id"], "student": request.data["student"], "marks": 0}
-                        )
-                        if question_status_serializer.is_valid():
-                            question_status_serializer.save()
+                create_empty_marks(request.data["student"], request.data["round"])
                 recalculate(request.data["round"])
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -96,22 +76,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             self.perform_create(serializer)
             for data in request.data:
-                section_objects = Section.objects.filter(round=data["round"])
-                section_serializer = SectionDefaultSerializer(section_objects, many=True)
-                for section in section_serializer.data:
-                    sectional_marks_serializer = SectionalMarksDefaultSerializer(
-                        data={"student": data["student"], "section": section["id"], "marks": None}
-                    )
-                    if sectional_marks_serializer.is_valid():
-                        sectional_marks_serializer.save()
-                    question_objects = Question.objects.filter(section=section["id"])
-                    question_serializer = QuestionDefaultSerializer(question_objects, many=True)
-                    for question in question_serializer.data:
-                        question_status_serializer = QuestionStatusDefaultSerializer(
-                            data={"question": question["id"], "student": data["student"], "marks": None}
-                        )
-                        if question_status_serializer.is_valid():
-                            question_status_serializer.save()
+                create_empty_marks(data["student"], data["round"])
             for round_id in {data["round"] for data in request.data}:
                 recalculate(round_id)
             return Response(serializer.data, status=status.HTTP_201_CREATED)

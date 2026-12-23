@@ -1,5 +1,6 @@
 from rest_framework import viewsets
-from mainapp.models import Question_Status
+from django.db.models import Exists, OuterRef
+from mainapp.models import Question_Status, RubricLine
 from mainapp.models import Sectional_Marks
 from mainapp.models import Round_Info
 from mainapp.models import Question
@@ -20,14 +21,23 @@ from django.http import JsonResponse
 import json
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
+from mainapp.consumers import marking_group
+from mainapp.marking import MarkCollision
 from mainapp.marks import recalculate
-from mainapp.blind import BlindMarksViewMixin
+from mainapp.serializers.question_status import QueueAnswerSerializer
 from mainapp.views.marks import MarksWriteMixin
+from mainapp.blind import BlindMarksViewMixin
+
+
+# What the marking page needs to update an answer it already shows.
+LIVE_FIELDS = ["id", "marks", "comment", "rubric_marks", "marked_by", "marked_at"]
 
 
 class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
-    queryset = Question_Status.objects.select_related("question__section__round__season")
+    queryset = Question_Status.objects.select_related("question__section__round__season").annotate(
+        has_rubric=Exists(RubricLine.objects.filter(question=OuterRef("question")))
+    )
     ordering_fields = ["question", "student", "marks", "normalized_marks"]
     filterset_fields = ["question", "student", "marks", "normalized_marks"]
     ordering = ["marks"]
@@ -57,11 +67,24 @@ class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.Model
         serializer = self.get_serializer(object, data=request.data, partial=True)
 
         serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
+        try:
+            self.perform_update(serializer)
+        except MarkCollision:
+            saved = self.get_serializer(self.get_object()).data
+            return Response(
+                {"detail": "Someone else changed this answer while you were on it.", "saved": saved},
+                status=status.HTTP_409_CONFLICT,
+            )
         recalculate(object.question.section.round_id)
 
         channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)("IMG", {"type": "echo_message", "message": "Test message"})
+        # Only the mark row's own id goes out, never the candidate.
+        saved = {field: serializer.data[field] for field in LIVE_FIELDS}
+        async_to_sync(channel_layer.group_send)(
+            marking_group(object.question_id),
+            {"type": "marking_event", "event": {"kind": "saved", "answer": saved}},
+        )
         return Response(serializer.data)
 
     def get(self, request):
@@ -103,10 +126,17 @@ class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.Model
         url_name="get_status_by_question",
     )
     def get_status_by_question(self, request, question_id):
-        queryset = self.get_queryset().filter(question=question_id)
-        # By code in a blind round: the rows' own order is the order of the candidate list.
-        queryset = queryset.order_by("blind_code", "pk")
-        seraializer = QuestionStatusSerializer(queryset, many=True)
+        queryset = (
+            self.get_queryset()
+            .filter(question=question_id)
+            .select_related("student", "marked_by")
+            .prefetch_related("question__asignee", "question__rubric", "rubric_marks")
+            # By code in a blind round: the rows' own order is the order of the candidate list.
+            .order_by("blind_code", "pk")
+        )
+        links = Round_Info.objects.filter(round__section_round__question_section=question_id)
+        context = {"submission_links": dict(links.values_list("student", "submission_link"))}
+        seraializer = QueueAnswerSerializer(queryset, many=True, context=context)
         unchecked = []
         checked = []
         for question_status in seraializer.data:

@@ -7,6 +7,8 @@ export const channels = {
   panels: "panelws/",
   // Chat. Room 0 is everyone; otherwise it's a panel's id.
   chat: (room) => `chat/${room}/`,
+  // Who is marking which answer of a question, and marks as they're saved.
+  marking: (question) => `marking/${question}/`,
 };
 
 /**
@@ -19,6 +21,17 @@ export function readPanelEvent(data) {
   }
   if (data && data.message === "Comment Changed") return { kind: "comment" };
   return { kind: "other" };
+}
+
+/**
+ * A message on a question's marking channel. `answer` is a mark row's id, or the whole saved mark.
+ * @returns {{ kind: "joined" }
+ *   | { kind: "marking", answer: number | null, marker: { username: string, name: string } }
+ *   | { kind: "saved", answer: object } | { kind: "other" }}
+ */
+export function readMarkingEvent(data) {
+  const known = ["joined", "marking", "saved"];
+  return data && known.includes(data.kind) ? data : { kind: "other" };
 }
 
 /**

@@ -29,6 +29,7 @@ import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import create_empty_marks, recalculate
+from mainapp.round_grid import round_grid
 from mainapp.blind import check_names_are_shown
 
 
@@ -106,6 +107,22 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     )
     def get_marks_by_round(self, request, round_id):
         filter_field = request.query_params.get("filter-field")
+        if request.query_params.get("summary") == "1":
+            rnd = get_object_or_404(Round.objects.select_related("season"), pk=round_id)
+            if not can_see_marks(request.user, rnd.season):
+                return Response({"rows": []})
+            try:
+                percent = int(request.query_params.get("percent", 100))
+            except ValueError:
+                percent = -1
+            if not 0 <= percent <= 100:
+                return Response({"detail": "Use a whole percentage from 0 to 100."}, status=400)
+            limit = math.floor(percent * rnd.round_info.count() / 100)
+            grid = round_grid(rnd, filter_field or "total_marks", percent, limit)
+            if grid is None:
+                return Response({"detail": "Unknown shortlist field."}, status=400)
+            return Response(grid)
+
         percent = int(request.query_params.get("percent"))
         rows = self.rows_with_visible_marks(round_id).order_by("student")
         limit = math.floor(percent * rows.count() / 100)

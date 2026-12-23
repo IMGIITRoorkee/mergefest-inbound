@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 
 
 class RoundSerializer(serializers.ModelSerializer):
+    candidate_count = serializers.IntegerField(read_only=True)
     season = SeasonNameSerializer()
 
     class Meta:

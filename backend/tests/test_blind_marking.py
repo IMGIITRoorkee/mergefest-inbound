@@ -291,7 +291,11 @@ def test_the_code_list_is_for_4th_years(fourth_year, third_year, second_year, bl
 @pytest.mark.parametrize("path", ["", "multiple_create/"])
 def test_candidates_cannot_move_on_until_names_are_shown(fourth_year, blind_round, path):
     interview = Round.objects.get(season=blind_round.season, type="IT")
-    info = blind_round.round_info.exclude(student__round_student_info__round=interview).first()
+    info = (
+        blind_round.round_info.filter(student__is_exterminated=False)
+        .exclude(student__round_student_info__round=interview)
+        .first()
+    )
     row = {"student": info.student_id, "round": interview.pk}
     move = {"path": f"/api/round_candidates/{path}", "data": [row] if path else row, "format": "json"}
 

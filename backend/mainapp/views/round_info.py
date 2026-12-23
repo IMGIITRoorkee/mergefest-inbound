@@ -127,7 +127,7 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         rows = self.rows_with_visible_marks(round_id).order_by("student")
         limit = math.floor(percent * rows.count() / 100)
         if filter_field == "total_marks":
-            rows = rows.order_by("-_marks_obtained")[:limit]
+            rows = rows.order_by(F("_marks_obtained").desc(nulls_last=True), "pk")[:limit]
 
         candidates = list(
             rows.values(
@@ -154,13 +154,14 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             if name == filter_field:
                 matching_sections.add(section)
 
-        # Keep the database's ordering of ties and NULLs. Rank all marks in each
-        # matching section, even if multiple sections have the same name.
+        # Rank all marks in each matching section, even when sections share a name.
         selected = set()
         if matching_sections:
             top = Q()
             for section in matching_sections:
-                ranked = Sectional_Marks.objects.filter(section_id=section).order_by("-marks")
+                ranked = Sectional_Marks.objects.filter(section_id=section).order_by(
+                    F("marks").desc(nulls_last=True), "pk"
+                )
                 top |= Q(pk__in=ranked.values("pk")[:limit])
             selected = set(Sectional_Marks.objects.filter(top).values_list("pk", flat=True))
 

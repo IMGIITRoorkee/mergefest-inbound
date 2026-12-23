@@ -12,18 +12,31 @@ export default function useNewest() {
   const list = useRef(null);
   const content = useRef(null);
   const atNewest = useRef(true);
+  const lastTop = useRef(0);
   const [unread, setUnread] = useState(false);
+
+  const scrollDown = useCallback(() => {
+    list.current.scrollTop = list.current.scrollHeight;
+    lastTop.current = list.current.scrollTop;
+  }, []);
 
   const toNewest = useCallback(() => {
     atNewest.current = true;
     setUnread(false);
-    list.current.scrollTop = list.current.scrollHeight;
-  }, []);
+    scrollDown();
+  }, [scrollDown]);
 
   const onScroll = () => {
     const { scrollHeight, scrollTop, clientHeight } = list.current;
-    atNewest.current = scrollHeight - scrollTop - clientHeight <= SLACK;
-    if (atNewest.current) setUnread(false);
+    if (scrollHeight - scrollTop - clientHeight <= SLACK) {
+      atNewest.current = true;
+      setUnread(false);
+    } else if (scrollTop < lastTop.current) {
+      // Only moving up means you've left. When messages come quickly, the event for our own scroll
+      // down can run after the next one has already made the list longer.
+      atNewest.current = false;
+    }
+    lastTop.current = scrollTop;
   };
 
   const onArrive = () => {
@@ -33,12 +46,12 @@ export default function useNewest() {
   // A new message makes the content taller. A longer draft or a turned phone makes the list shorter.
   useEffect(() => {
     const observer = new ResizeObserver(() => {
-      if (atNewest.current) list.current.scrollTop = list.current.scrollHeight;
+      if (atNewest.current) scrollDown();
     });
     observer.observe(list.current);
     observer.observe(content.current);
     return () => observer.disconnect();
-  }, []);
+  }, [scrollDown]);
 
   return { list, content, onScroll, unread, onArrive, toNewest };
 }

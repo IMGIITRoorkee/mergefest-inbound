@@ -25,10 +25,13 @@ test("two people chat live, on a laptop and a phone, and stay at the newest mess
     }).toPass();
   };
 
-  for (let i = 1; i <= 12; i++) await send(laptop, `Slot ${i} is done`);
-  await expect(phone.getByText("Slot 12 is done")).toBeInViewport();
-  await send(phone, "Thanks, calling the next one");
-  await expect(laptop.getByText("Thanks, calling the next one")).toBeInViewport();
+  // The database is shared, and a retry runs on it again, so each run's messages are its own.
+  const run = Date.now();
+  const text = (message) => `${message} (${run})`;
+  for (let i = 1; i <= 12; i++) await send(laptop, text(`Slot ${i} is done`));
+  await expect(phone.getByText(text("Slot 12 is done"))).toBeInViewport();
+  await send(phone, text("Thanks, calling the next one"));
+  await expect(laptop.getByText(text("Thanks, calling the next one"))).toBeInViewport();
 
   // Someone who has scrolled up to read isn't pulled down: a button takes them to the new message.
   const list = phone.getByRole("log", { name: "Messages" });
@@ -37,18 +40,24 @@ test("two people chat live, on a laptop and a phone, and stay at the newest mess
   await expect(newMessages).toHaveCount(0);
   await list.hover();
   await phone.mouse.wheel(0, -300);
-  await expect(phone.getByText("Thanks, calling the next one")).not.toBeInViewport();
-  const before = await position();
-  await send(laptop, "Gauri is on her way");
+  await expect(phone.getByText(text("Thanks, calling the next one"))).not.toBeInViewport();
+  // Wait for the wheel's scrolling to finish.
+  let before;
+  await expect(async () => {
+    before = await position();
+    await phone.waitForTimeout(100);
+    expect(await position()).toBe(before);
+  }).toPass();
+  await send(laptop, text("Gauri is on her way"));
   await expect(newMessages).toBeVisible();
-  await expect(phone.getByText("Gauri is on her way")).not.toBeInViewport();
+  await expect(phone.getByText(text("Gauri is on her way"))).not.toBeInViewport();
   expect(await position()).toBe(before);
   await newMessages.click();
-  await expect(phone.getByText("Gauri is on her way")).toBeInViewport();
+  await expect(phone.getByText(text("Gauri is on her way"))).toBeInViewport();
   await expect(newMessages).toHaveCount(0);
   // Back at the bottom, it follows new messages again.
-  await send(laptop, "She's here");
-  await expect(phone.getByText("She's here")).toBeInViewport();
+  await send(laptop, text("She's here"));
+  await expect(phone.getByText(text("She's here"))).toBeInViewport();
   await expect(newMessages).toHaveCount(0);
 
   // The box to write in sits above the phone's bottom bar.

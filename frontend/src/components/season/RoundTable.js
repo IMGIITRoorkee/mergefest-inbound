@@ -173,6 +173,7 @@ export default function RoundTable(props) {
     for (var x in selectionModel) {
       BackendClient.delete(
         "round_candidates/" + selectionModel[x].id + "/",
+        { withXSRFToken: true },
       ).then(() => {
         if (round.type === "P" && user.year > 2) {
           const listRequest = getProjectCandidateList();

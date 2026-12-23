@@ -1,8 +1,10 @@
-import { Box, Button, FormControl, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, FormControl, TextField, Typography } from "@mui/material";
+import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
 import BackendClient from "../../BackendClient";
+import roundCandidateError from "../../requests/roundCandidateError";
 import RoundMovePopover from "../season/RoundMovePopOver";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 
@@ -10,6 +12,7 @@ export default function Result(props) {
   const round = useSelector((state) => state.panelModal.round);
   const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
+  const [error, setError] = useState("");
   const {
     control,
     handleSubmit,
@@ -17,21 +20,21 @@ export default function Result(props) {
     formState: { errors },
   } = useForm();
   const onSubmit = async (data) => {
-    const roundInfo = await BackendClient.get(
-      "round_candidates/?round=" + round + "&student=" + student
-    ).then((res) => {
-      return res.data;
-    });
-    for (let x in roundInfo) {
-      let rmks = " ";
-      if (roundInfo[x].remarks != null) {
-        rmks = roundInfo[x].remarks + " ; " + data.comment;
-      } else {
-        rmks = data.comment;
-      }
-      BackendClient.patch("round_candidates/" + roundInfo[x].id + "/", {
-        remarks: rmks,
+    setError("");
+    try {
+      const { data: roundInfo } = await BackendClient.get("round_candidates/", {
+        params: { round, student },
       });
+      for (const row of roundInfo) {
+        const remarks = row.remarks == null ? data.comment : row.remarks + " ; " + data.comment;
+        await BackendClient.patch(
+          `round_candidates/${row.id}/`,
+          { remarks },
+          { withXSRFToken: true },
+        );
+      }
+    } catch (e) {
+      setError(roundCandidateError(e, "Could not save the comment."));
     }
   };
   const theme = useSelector((state) => state.theme.theme);
@@ -45,6 +48,11 @@ export default function Result(props) {
     >
       <Box sx={{ alignSelf: "center" }}>
         <form onSubmit={handleSubmit(onSubmit)}>
+          {error && (
+            <Alert severity="error" onClose={() => setError("")}>
+              {error}
+            </Alert>
+          )}
           <Controller
             name="comment"
             control={control}

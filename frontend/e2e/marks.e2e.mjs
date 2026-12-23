@@ -198,3 +198,27 @@ test("mobile editing distinguishes an unmarked answer from zero", async ({
   await edit(original);
   noErrors();
 });
+
+test("mobile arrow navigation keeps the focused mark clear of sticky names", async ({ page }) => {
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await totalOf(page, "Jatin Menon").click();
+  const focused = page.locator(".MuiDataGrid-cell:focus");
+  const name = page.locator(
+    '.MuiDataGrid-row:focus-within [data-field="student_name"]',
+  );
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("ArrowLeft");
+    await expect
+      .poll(async () => {
+        const cell = await focused.boundingBox();
+        const sticky = await name.boundingBox();
+        return cell.x - sticky.x - sticky.width;
+      })
+      .toBeGreaterThanOrEqual(0);
+  }
+  await expect(focused).toHaveAttribute("data-field", "total_marks");
+});

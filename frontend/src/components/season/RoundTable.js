@@ -197,7 +197,24 @@ export default function RoundTable({ round, next, children }) {
           {error}
         </Alert>
       )}
-      <Box sx={{ height: size.height, maxHeight: "75vh" }}>
+      <Box
+        sx={{ height: size.height, maxHeight: "75vh" }}
+        onFocus={(event) => {
+          if (!small) return;
+          const cell = event.target.closest(".MuiDataGrid-cell");
+          if (!cell || getComputedStyle(cell).position === "sticky") return;
+          // Let the grid finish its own keyboard scroll before correcting for sticky columns.
+          requestAnimationFrame(() => {
+            if (!cell.matches(":focus-within")) return;
+            const scroller = cell.closest(".MuiDataGrid-virtualScroller");
+            if (!scroller) return;
+            const pinned = parseFloat(getComputedStyle(scroller).scrollPaddingLeft);
+            const left =
+              cell.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
+            if (left < pinned) scroller.scrollLeft -= pinned - left;
+          });
+        }}
+      >
         <DataGrid
           key={visible + "-" + blind}
           rows={rows}

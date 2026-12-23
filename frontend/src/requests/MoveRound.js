@@ -23,14 +23,25 @@ export default async function moveRound(rid, sid, studentData, roundName) {
       });
     }
   });
-  await BackendClient.post("round_candidates/multiple_create/", postData, {
+  if (!postData.length) return;
+  const config = {
     withXSRFToken: true,
-  }).then((res) => {
-    for (let x in infoData) {
-      infoData[x] = { ...infoData[x], round_info: res.data[x].id };
-    }
-    return BackendClient.post("info/multiple_create/", infoData, {
-      withXSRFToken: true,
-    });
-  });
+    headers: { "Content-Type": "application/json" },
+  };
+  const { data } = await BackendClient.post(
+    "round_candidates/multiple_create/",
+    postData,
+    config,
+  );
+  if (!Array.isArray(data) || data.length !== postData.length) {
+    throw new Error("The round did not accept the selection.");
+  }
+  await BackendClient.post(
+    "info/multiple_create/",
+    infoData.map((entry, index) => ({
+      ...entry,
+      round_info: data[index].id,
+    })),
+    config,
+  );
 }

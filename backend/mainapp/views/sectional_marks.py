@@ -13,10 +13,11 @@ from rest_framework.response import Response
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import recalculate
+from mainapp.blind import BlindMarksViewMixin
 from mainapp.views.marks import MarksWriteMixin
 
 
-class SectionalMarksViewSet(MarksWriteMixin, viewsets.ModelViewSet):
+class SectionalMarksViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.ModelViewSet):
     queryset = Sectional_Marks.objects.select_related("section__round__season")
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     ordering_fields = ["student", "section", "marks"]
@@ -24,15 +25,17 @@ class SectionalMarksViewSet(MarksWriteMixin, viewsets.ModelViewSet):
     ordering = ["student"]
     permission_classes = [MarksPermission]
     mark_target_field = "section"
+    round_path = "section__round"
 
     def season_of(self, obj):
         return obj.section.round.season
 
     def get_queryset(self):
+        queryset = self.with_blind_codes(self.queryset)
         if self.detail:
             # get_object() checks each object, so a 3rd year gets 403 rather than 404.
-            return self.queryset
-        return with_visible_marks(self.request.user, self.queryset, "section__round__season")
+            return queryset
+        return with_visible_marks(self.request.user, queryset, "section__round__season")
 
     def get_serializer_class(self):
         if self.action == "list":

@@ -33,6 +33,7 @@ export default function PanelContent(props) {
   const [open, setOpen] = useState(!Boolean(student));
   const [s, SS] = useState("NO");
   useEffect(() => {
+    if (!student) return;
     let timer = setInterval(() => {
       dispatch(increaseSeconds());
     }, 1000);
@@ -76,7 +77,7 @@ export default function PanelContent(props) {
       ) : (
         <></>
       )}
-      <CurrentRound />
+      {student && <CurrentRound />}
       <Result />
       <Fab
         color="secondary"

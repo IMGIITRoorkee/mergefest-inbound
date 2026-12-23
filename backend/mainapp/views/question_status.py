@@ -10,7 +10,7 @@ from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
 from mainapp.serializers import SectionDefaultSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from mainapp.permissions import MarksPermission, with_visible_marks
+from mainapp.permissions import MarksPermission, blind_rounds, with_visible_marks
 from rest_framework.permissions import IsAuthenticated
 from mainapp.serializers import QuestionStatusDefaultSerializer
 from rest_framework.decorators import action
@@ -21,10 +21,11 @@ import json
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import recalculate
+from mainapp.blind import BlindMarksViewMixin
 from mainapp.views.marks import MarksWriteMixin
 
 
-class QuestionStatusViewSet(MarksWriteMixin, viewsets.ModelViewSet):
+class QuestionStatusViewSet(BlindMarksViewMixin, MarksWriteMixin, viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     queryset = Question_Status.objects.select_related("question__section__round__season")
     ordering_fields = ["question", "student", "marks", "normalized_marks"]
@@ -32,15 +33,17 @@ class QuestionStatusViewSet(MarksWriteMixin, viewsets.ModelViewSet):
     ordering = ["marks"]
     permission_classes = [MarksPermission]
     mark_target_field = "question"
+    round_path = "question__section__round"
 
     def season_of(self, obj):
         return obj.question.section.round.season
 
     def get_queryset(self):
+        queryset = self.with_blind_codes(self.queryset)
         if self.detail:
             # get_object() checks each object, so a 3rd year gets 403 rather than 404.
-            return self.queryset
-        return with_visible_marks(self.request.user, self.queryset, "question__section__round__season")
+            return queryset
+        return with_visible_marks(self.request.user, queryset, "question__section__round__season")
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -87,6 +90,7 @@ class QuestionStatusViewSet(MarksWriteMixin, viewsets.ModelViewSet):
         for question in data["questions"]:
             questionId = question["id"]
             obj = self.get_queryset().filter(student=studentId, question=questionId)
+            obj = obj.exclude(blind_rounds(self.round_path))
             serializer = QuestionStatusSerializer(obj, many=True)
             response.append(serializer.data)
         return Response(response)
@@ -100,6 +104,8 @@ class QuestionStatusViewSet(MarksWriteMixin, viewsets.ModelViewSet):
     )
     def get_status_by_question(self, request, question_id):
         queryset = self.get_queryset().filter(question=question_id)
+        # By code in a blind round: the rows' own order is the order of the candidate list.
+        queryset = queryset.order_by("blind_code", "pk")
         seraializer = QuestionStatusSerializer(queryset, many=True)
         unchecked = []
         checked = []

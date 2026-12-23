@@ -10,8 +10,19 @@ export default function AssessmentCard(props) {
   useEffect(() => {
     getStudentByQuestion(props.question.id, setStudentData);
   }, [props.question.id]);
+  // In a round marked without names, the backend sends a code and no student.
+  const blind = [
+    ...(studentData.checked ?? []),
+    ...(studentData.unchecked ?? []),
+  ].some((question) => question.candidate_code);
   const columns = [
-    { field: "name", headerName: "Name", hideable: "true", flex: 50 },
+    {
+      field: "name",
+      headerName: blind ? "Code" : "Name",
+      minWidth: blind ? 64 : undefined,
+      hideable: "true",
+      flex: 50,
+    },
     {
       field: "studentId",
       headerName: "SID",
@@ -27,7 +38,7 @@ export default function AssessmentCard(props) {
       editable: "true",
       flex: 50,
     },
-  ];
+  ].filter((column) => !blind || column.field !== "studentId");
   const [checkedRows, setCheckedRows] = useState([]);
   const [uncheckedRows, setUnCheckedRows] = useState([]);
 
@@ -37,8 +48,8 @@ export default function AssessmentCard(props) {
     studentData.checked &&
       studentData.checked.map((question, id) => {
         checked_rows.push({
-          name: question.student.name,
-          studentId: question.student.id,
+          name: question.candidate_code ?? question.student.name,
+          studentId: question.student?.id,
           marks: question.marks,
           id: question.id,
         });
@@ -46,8 +57,8 @@ export default function AssessmentCard(props) {
     studentData.unchecked &&
       studentData.unchecked.map((question, id) => {
         unchecked_rows.push({
-          name: question.student.name,
-          studentId: question.student.id,
+          name: question.candidate_code ?? question.student.name,
+          studentId: question.student?.id,
           marks: question.marks,
           id: question.id,
         });

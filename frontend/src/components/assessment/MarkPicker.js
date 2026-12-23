@@ -32,9 +32,7 @@ export default function MarkPicker({ label, value, max, onChange, onEnter }) {
                 height: 40,
                 borderRadius: `${radius.control}px`,
                 border: `1px solid ${picked ? t.ink : t.line}`,
-                fontFamily: "inherit",
-                fontSize: 14,
-                fontWeight: 500,
+                typography: "button",
                 color: picked ? t.surface : t.ink,
                 backgroundColor: picked ? t.ink : t.surface,
               }}

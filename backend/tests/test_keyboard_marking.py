@@ -14,6 +14,12 @@ def meera(seeded):
     return logged_in_client("23115002")
 
 
+@pytest.fixture
+def third_year(seeded):
+    """Kabir, a 3rd year: sees marks only from older seasons."""
+    return logged_in_client("24113003")
+
+
 def question(name):
     return Question.objects.get(question_name=name, section__round__season=this_season())
 
@@ -209,6 +215,23 @@ def test_a_rubric_cannot_take_another_questions_line(fourth_year):
     line = question("Q3 Bus timings").rubric.first()
     q = question("Q1 Reverse words")
     assert put_rubric(fourth_year, q, [{"id": line.pk, "text": "x", "max_marks": 10}]).status_code == 400
+
+
+def test_3rd_years_cannot_write_a_rubric_for_marks_they_cannot_see(third_year):
+    q3 = question("Q3 Bus timings")
+    before = list(q3.rubric.values_list("text", "max_marks"))
+    response = put_rubric(third_year, q3, [{"text": "Anything", "max_marks": q3.max_marks}])
+    assert response.status_code == 403
+    assert list(q3.rubric.values_list("text", "max_marks")) == before
+
+
+def test_3rd_years_can_write_a_rubric_for_marks_they_can_see(third_year):
+    q3 = question("Q3 Bus timings")
+    season = q3.section.round.season
+    season.session = this_season().session - 2
+    season.save(update_fields=["session"])
+    response = put_rubric(third_year, q3, [])
+    assert response.status_code == 200
 
 
 def test_2nd_years_cannot_write_a_rubric(second_year):

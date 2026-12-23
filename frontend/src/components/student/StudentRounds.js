@@ -59,6 +59,22 @@ export default function StudentRounds(props) {
       sx={{ width: "100%", backgroundColor: themes[theme].background.paper }}
     >
       {studentRounds.map((round) => {
+        if (round.round.blind_marking) {
+          return (
+            <Box key={round.id}>
+              <Typography
+                variant="h4"
+                align="center"
+                sx={{ color: "secondary.main" }}
+              >
+                {round.round.name}
+              </Typography>
+              <Typography>
+                Marks are hidden while this round is marked without names.
+              </Typography>
+            </Box>
+          );
+        }
         return (
           <Box>
             <Typography

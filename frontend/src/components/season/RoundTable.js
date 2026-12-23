@@ -1,5 +1,6 @@
 import PercentagePopOver from "./PercentagePopOver";
-import { CutSummary, RoundActions } from "./RoundActions";
+import BlindMarking from "./BlindMarking";
+import { CutSummary, RoundActions, rowId } from "./RoundActions";
 import getRoundList from "../../requests/getRoundList";
 import { useState, useEffect, useMemo, useReducer } from "react";
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from "@mui/x-data-grid";
@@ -40,6 +41,7 @@ export default function RoundTable({ round, next, children }) {
   const [actionError, setActionError] = useState("");
   const [error, setError] = useState("");
   const [revision, reload] = useReducer((n) => n + 1, 0);
+  const user = useSelector((state) => state.user);
   const sections = useSelector((state) => state.section.sectionData);
   useSocket(channels.season, reload);
   useEffect(() => {
@@ -63,11 +65,16 @@ export default function RoundTable({ round, next, children }) {
     return () => {
       active = false;
     };
-  }, [round.id, revision, sections, criteria]);
+  }, [round.id, round.blind_marking, revision, sections, criteria]);
 
+  const rows = grid?.rows ?? [];
+  // While names are hidden, rows have a code and nobody can be selected or moved.
+  const blind = rows.length
+    ? "candidate_code" in rows[0]
+    : Boolean(round.blind_marking);
   const { columns, groups } = useMemo(
-    () => roundColumns(grid?.sections, round.type, small),
-    [grid?.sections, round.type, small],
+    () => roundColumns(grid?.sections, round.type, small, blind),
+    [grid?.sections, round.type, small, blind],
   );
   const fields = grid?.sections?.flatMap((s) => s.questions) ?? [];
   const maximum = grid?.sections?.every((s) => s.max != null)
@@ -78,8 +85,7 @@ export default function RoundTable({ round, next, children }) {
     0,
   );
   const visible = Boolean(grid?.sections);
-  const rows = grid?.rows ?? [];
-  const selected = selectedRows(selection, rows);
+  const selected = blind ? [] : selectedRows(selection, rows);
   const cut =
     applied &&
     grid?.cut?.field === criteria.field &&
@@ -95,7 +101,7 @@ export default function RoundTable({ round, next, children }) {
     if (!field) return row;
     const endpoint = field.startsWith("q") ? "marks" : "sectional_marks";
     await BackendClient.patch(
-      endpoint + "/" + row.records[field] + "/",
+      endpoint + "/" + (row.records ?? row.mark_ids)[field] + "/",
       {
         marks: row[field] ?? null,
       },
@@ -150,6 +156,9 @@ export default function RoundTable({ round, next, children }) {
           {!paperOpen && <SectionAddModal />}
         </>
       )}
+      {visible && round.type === "T" && (
+        <BlindMarking round={round} canSwitch={user.year > 3} />
+      )}
       {visible && (
         <Box sx={{ my: 1 }}>
           <PercentagePopOver
@@ -166,7 +175,11 @@ export default function RoundTable({ round, next, children }) {
             <CutSummary
               grid={grid}
               columns={columns}
-              onSelect={() => setSelection({ type: "include", ids: qualified })}
+              onSelect={
+                blind
+                  ? undefined
+                  : () => setSelection({ type: "include", ids: qualified })
+              }
             />
           )}
         </Box>
@@ -186,16 +199,21 @@ export default function RoundTable({ round, next, children }) {
       )}
       <Box sx={{ height: size.height, maxHeight: "75vh" }}>
         <DataGrid
-          key={String(visible)}
+          key={visible + "-" + blind}
           rows={rows}
+          getRowId={rowId}
           loading={!grid && !error}
           columns={[
-            {
-              ...GRID_CHECKBOX_SELECTION_COL_DEF,
-              width: size.checkbox,
-              minWidth: size.checkbox,
-              maxWidth: size.checkbox,
-            },
+            ...(blind
+              ? []
+              : [
+                  {
+                    ...GRID_CHECKBOX_SELECTION_COL_DEF,
+                    width: size.checkbox,
+                    minWidth: size.checkbox,
+                    maxWidth: size.checkbox,
+                  },
+                ]),
             ...columns,
           ]}
           columnGroupingModel={groups}
@@ -220,17 +238,21 @@ export default function RoundTable({ round, next, children }) {
                 : "qualified"
               : ""
           }
-          rowSelectionModel={selection}
-          onRowSelectionModelChange={setSelection}
+          {...(!blind && {
+            rowSelectionModel: selection,
+            onRowSelectionModelChange: setSelection,
+          })}
           disableRowSelectionExcludeModel
-          checkboxSelection
+          checkboxSelection={!blind}
           disableRowSelectionOnClick
           disableVirtualization={small}
           onCellDoubleClick={({ field, row }) => {
             if (field === "student_name")
               navigate("/student/" + row.student_id + "/");
           }}
-          isCellEditable={({ row, field }) => Boolean(row.records[field])}
+          isCellEditable={({ row, field }) =>
+            Boolean((row.records ?? row.mark_ids)[field])
+          }
           processRowUpdate={save}
           onProcessRowUpdateError={() => setError("Unable to save this mark.")}
           sx={gridStyle(theme.palette.tokens, small)}

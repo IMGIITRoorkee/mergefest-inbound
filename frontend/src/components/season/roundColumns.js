@@ -35,11 +35,11 @@ function score(field, headerName, editable = false) {
   };
 }
 
-export function roundColumns(sections, kind, small) {
+export function roundColumns(sections, kind, small, blind) {
   const columns = [
     {
-      field: "student_name",
-      headerName: "Candidate",
+      field: blind ? "candidate_code" : "student_name",
+      headerName: blind ? "Code" : "Candidate",
       hideable: false,
       width: small ? size.compactName : size.name,
       resizable: false,
@@ -128,6 +128,7 @@ export function gridStyle(t, small) {
     ...(small && {
       '& [data-field="__check__"]': { ...fixed, left: 0 },
       '& [data-field="student_name"]': { ...fixed, left: size.checkbox },
+      '& [data-field="candidate_code"]': { ...fixed, left: 0 },
       "& .MuiDataGrid-toolbar": { flexWrap: "wrap" },
     }),
   };

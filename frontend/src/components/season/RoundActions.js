@@ -14,19 +14,22 @@ import { type } from "../../design/tokens";
 import BackendClient from "../../BackendClient";
 import moveRound from "../../requests/MoveRound";
 
+// Rows have a code instead of an id while names are hidden.
+export const rowId = (row) => row.candidate_code ?? row.id;
+
 export function CutSummary({ grid, columns, onSelect }) {
   const { cut, rows, sections } = grid;
   const t = useTheme().palette.tokens;
   const label = columns.find((c) => c.field === cut.field);
   const questions = sections.flatMap((s) => s.questions);
   const edge = rows
-    .filter((row) => cut.edge.includes(row.id))
+    .filter((row) => cut.edge.includes(rowId(row)))
     .map((row) => {
       const missing = questions
         .filter((q) => row[q.field] == null)
         .map((q) => q.name);
       return (
-        row.student_name +
+        (row.candidate_code ?? row.student_name) +
         (missing.length ? " (" + missing.join(", ") + " not marked)" : "")
       );
     });
@@ -55,17 +58,19 @@ export function CutSummary({ grid, columns, onSelect }) {
             {" "}
             · At the cut ({cut.mark}) — {edge.join(", ")}.
             {cut.edge.some((id) => !cut.ids.includes(id)) &&
-              " Ties use entry order."}
+              (onSelect ? " Ties use entry order." : " Ties use code order.")}
           </>
         )}
       </Box>
-      <Button
-        disabled={!cut.ids.length}
-        onClick={onSelect}
-        sx={{ color: t.accent }}
-      >
-        Select shortlist
-      </Button>
+      {onSelect && (
+        <Button
+          disabled={!cut.ids.length}
+          onClick={onSelect}
+          sx={{ color: t.accent }}
+        >
+          Select shortlist
+        </Button>
+      )}
     </Box>
   );
 }
@@ -108,9 +113,10 @@ export function RoundActions({
         );
       }
       onClear();
-    } catch {
+    } catch (e) {
       onError(
-        "Could not complete the action. Check the refreshed round before retrying.",
+        e.response?.data?.detail ||
+          "Could not complete the action. Check the refreshed round before retrying.",
       );
     } finally {
       setBusy(false);

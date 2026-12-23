@@ -41,6 +41,7 @@ erDiagram
 ## How marks flow
 
 When a candidate is added to a round (`POST /api/round_candidates/` or `multiple_create/`), `create_empty_marks()` creates one `Sectional_Marks` row per section and one `Question_Status` row per question, all empty (`NULL`). Adding a section or question later adds rows for everyone already in the round.
+A candidate has only one row per section and per question, so nothing is counted twice. The database enforces it, and saving a second one through the API gives a 400.
 
 Section totals, round totals and their z-scores are worked out in one place: `recalculate(round)` in [`backend/mainapp/marks.py`](../backend/mainapp/marks.py).
 It runs in one transaction and takes a handful of queries however big the round is.

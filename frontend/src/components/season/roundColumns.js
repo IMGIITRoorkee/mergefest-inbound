@@ -100,8 +100,11 @@ export function roundColumns(sections, kind, small, blind) {
   return { columns, groups };
 }
 
-export function gridStyle(t, small) {
-  const fixed = { position: "sticky", zIndex: 2, backgroundColor: t.surface };
+export function gridStyle(t, small, blind) {
+  // Above the scrolled headers' column separators, which the grid draws at z-index 30.
+  const fixed = { position: "sticky", zIndex: 31, backgroundColor: t.surface };
+  const edge = { borderRight: 1, borderRightColor: t.line };
+  const pinned = size.compactName + size.checkbox;
   return {
     ...type.body,
     backgroundColor: t.surface,
@@ -127,8 +130,19 @@ export function gridStyle(t, small) {
     },
     ...(small && {
       '& [data-field="__check__"]': { ...fixed, left: 0 },
-      '& [data-field="student_name"]': { ...fixed, left: size.checkbox },
-      '& [data-field="candidate_code"]': { ...fixed, left: 0 },
+      '& [data-field="student_name"]': {
+        ...fixed,
+        ...edge,
+        left: size.checkbox,
+      },
+      '& [data-field="candidate_code"]': { ...fixed, ...edge, left: 0 },
+      // Stop on a whole column, so half a mark never sits beside the names.
+      "& .MuiDataGrid-virtualScroller": {
+        scrollSnapType: "x mandatory",
+        scrollPaddingLeft: (blind ? size.compactName : pinned) + "px",
+      },
+      "& .MuiDataGrid-columnHeader:not(.MuiDataGrid-columnHeader--filledGroup, .MuiDataGrid-columnHeader--emptyGroup)":
+        { scrollSnapAlign: "start" },
       "& .MuiDataGrid-toolbar": { flexWrap: "wrap" },
     }),
   };

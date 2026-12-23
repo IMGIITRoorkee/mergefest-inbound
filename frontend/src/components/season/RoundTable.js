@@ -255,7 +255,7 @@ export default function RoundTable({ round, next, children }) {
           }
           processRowUpdate={save}
           onProcessRowUpdateError={() => setError("Unable to save this mark.")}
-          sx={gridStyle(theme.palette.tokens, small)}
+          sx={gridStyle(theme.palette.tokens, small, blind)}
           showToolbar={visible}
         />
       </Box>

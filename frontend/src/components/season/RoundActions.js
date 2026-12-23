@@ -9,6 +9,7 @@ import {
   MenuItem,
   useTheme,
 } from "@mui/material";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import { SelectionBar } from "../../design/components";
 import { type } from "../../design/tokens";
 import BackendClient from "../../BackendClient";
@@ -133,10 +134,10 @@ export function RoundActions({
         justifyContent: "center",
         mt: 1,
         "& > div": {
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: 0.5,
-          px: 1,
+          maxWidth: "100%",
+          whiteSpace: "nowrap",
+          gap: { xs: 0.5, sm: 1.5 },
+          px: { xs: 1, sm: 2 },
         },
       }}
     >
@@ -151,20 +152,27 @@ export function RoundActions({
                 sx={{
                   bgcolor: t.surface,
                   color: t.ink,
+                  minWidth: 0,
+                  px: { xs: 1, sm: 2 },
                   "&.Mui-disabled": { color: t.ink3 },
                 }}
                 onClick={() => run("move")}
               >
-                {eligible.length
-                  ? "Move " +
-                    (eligible.length === selected.length
-                      ? ""
-                      : eligible.length + " ") +
-                    "to " +
-                    next.name
-                  : selected.every((r) => r.in_next_round)
-                    ? "Already in " + next.name
-                    : "No eligible moves"}
+                <Box
+                  component="span"
+                  sx={{ overflow: "hidden", textOverflow: "ellipsis" }}
+                >
+                  {eligible.length
+                    ? "Move " +
+                      (eligible.length === selected.length
+                        ? ""
+                        : eligible.length + " ") +
+                      "to " +
+                      next.name
+                    : selected.every((r) => r.in_next_round)
+                      ? "Already in " + next.name
+                      : "No eligible moves"}
+                </Box>
               </Button>
             )}
             <Button
@@ -173,7 +181,7 @@ export function RoundActions({
               aria-label="More actions"
               onClick={(e) => setAnchor(e.currentTarget)}
             >
-              •••
+              <MoreHorizIcon />
             </Button>
           </>
         }

@@ -11,24 +11,17 @@ async function openSeason(page) {
 }
 
 function totalOf(page, name) {
-  return page
-    .getByRole("row")
-    .filter({ hasText: name })
-    .locator('[data-field="total_marks"] > div > span');
+  return page.getByRole("row").filter({ hasText: name }).locator('[data-field="total_marks"] > div > span');
 }
 
-test("a 4th year sees candidates' CGs and the written test's totals", async ({
-  page,
-}) => {
+test("a 4th year sees candidates' CGs and the written test's totals", async ({ page }) => {
   const noErrors = watchForErrors(page);
   await signIn(page, USERS.fourthYear);
   await openSeason(page);
   await expect(page.getByRole("columnheader", { name: "CG" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Written test" }).click();
-  await expect(
-    page.getByRole("columnheader", { name: /^Total\b/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^Total\b/ })).toBeVisible();
   await expect(totalOf(page, "Jatin Menon")).toHaveText("30");
   noErrors();
 });
@@ -36,21 +29,15 @@ test("a 4th year sees candidates' CGs and the written test's totals", async ({
 test("a 2nd year sees no CGs and no marks", async ({ page }) => {
   await signIn(page, USERS.secondYear);
   await openSeason(page);
-  await expect(
-    page.getByRole("row").filter({ hasText: "Aditi Saxena" }),
-  ).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Aditi Saxena" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "CG" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Written test" }).click();
   await expect(page.getByText("No rows")).toBeVisible();
-  await expect(
-    page.getByRole("columnheader", { name: /^Total\b/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: /^Total\b/ })).toHaveCount(0);
 });
 
-test("a changed mark reaches an open page without a reload", async ({
-  page,
-}) => {
+test("a changed mark reaches an open page without a reload", async ({ page }) => {
   const noErrors = watchForErrors(page);
   await signIn(page, USERS.fourthYear);
   await openSeason(page);
@@ -61,23 +48,17 @@ test("a changed mark reaches an open page without a reload", async ({
   // Find one of Jatin Menon's marked answers in the written test.
   const request = page.context().request;
   const sid = new URL(page.url()).searchParams.get("sid");
-  const rounds = await (
-    await request.get(`${API}rounds/?season=${sid}`)
-  ).json();
+  const rounds = await (await request.get(`${API}rounds/?season=${sid}`)).json();
   const written = rounds.find((round) => round.name === "Written test");
   const table = await (
     await request.get(
-      `${API}round_candidates/get_marks_by_round/${written.id}/?percent=100&filter-field=total_marks`,
+      `${API}round_candidates/get_marks_by_round/${written.id}/?percent=100&filter-field=total_marks`
     )
   ).json();
   const jatin = table.find((row) => row.student_name === "Jatin Menon");
-  const question = Object.keys(jatin).find(
-    (key) => /^\d+$/.test(key) && jatin[key] !== null,
-  );
+  const question = Object.keys(jatin).find((key) => /^\d+$/.test(key) && jatin[key] !== null);
   const [answer] = await (
-    await request.get(
-      `${API}marks/?student=${jatin.student_id}&question=${question}`,
-    )
+    await request.get(`${API}marks/?student=${jatin.student_id}&question=${question}`)
   ).json();
 
   try {
@@ -118,6 +99,49 @@ test("mobile keeps names and checkboxes aligned while the scores scroll", async 
   expect(await position("__check__")).toEqual(check);
   expect(before[0]).toBe(before[1]);
   expect(before[0]).toBeGreaterThan(check[0]);
+
+  // Nothing scrolled past is drawn over the two sticky columns, or cut off beside them.
+  const leaks = await grid.evaluate((root) => {
+    const cells = (field) => [...root.querySelectorAll(`[data-field="${field}"]`)];
+    const found = [];
+    for (const name of cells("student_name").slice(0, 4)) {
+      const box = name.getBoundingClientRect();
+      const left = cells("__check__")[0].getBoundingClientRect().left;
+      for (let x = left + 1; x < box.right - 1; x += 2) {
+        const top = document.elementsFromPoint(x, box.top + box.height / 2)[0];
+        const field = top?.closest("[data-field]")?.dataset.field;
+        if (!["__check__", "student_name"].includes(field)) found.push([x, field]);
+      }
+    }
+    const edge = cells("student_name")[1].getBoundingClientRect().right;
+    for (const cell of root.querySelectorAll('.score[role="gridcell"]')) {
+      const { left, right } = cell.getBoundingClientRect();
+      if (left < edge - 1 && right > edge + 1) found.push([left, cell.dataset.field]);
+    }
+    return found;
+  });
+  expect(leaks).toEqual([]);
+});
+
+test("mobile selection bar stays on one line", async ({ page }) => {
+  await signIn(page, USERS.fourthYear);
+  await openSeason(page);
+  await page.getByRole("tab", { name: "Written test" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("checkbox", { name: "Select row" }).first().click();
+  const middles = [];
+  for (const part of [
+    page.getByText("1 selected"),
+    page.getByRole("button", { name: /Tech interview$/ }),
+    page.getByRole("button", { name: "More actions" }),
+    page.getByRole("button", { name: "Clear the selection" }),
+  ]) {
+    const box = await part.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    middles.push(box.y + box.height / 2);
+  }
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
 });
 
 test("apply a cut, change sort order and move only new candidates", async ({

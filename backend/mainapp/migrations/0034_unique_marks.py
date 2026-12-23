@@ -81,6 +81,8 @@ def remove_duplicates(apps, schema_editor):
 
     for round_id in sorted(rounds):
         recalculate(round_id)
+    # Postgres can't add the constraints while foreign key checks on the changed rows are waiting.
+    schema_editor.connection.check_constraints()
     print(
         f"    Removed {answers[1]} duplicate answers and {sections[1]} duplicate section marks "
         f"in {len(rounds)} round{'' if len(rounds) == 1 else 's'} ({answers[2] + sections[2]} to check)"

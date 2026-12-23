@@ -54,6 +54,8 @@ def marks_requests(rnd):
         "changed section mark": ("patch", f"/api/sectional_marks/{section_marks.pk}/", {"comment": "ok"}),
         "grid": ("get", f"{grid}=100", None),
         "grid, top half": ("get", f"{grid}=50&filter-field=total_marks", None),
+        "grid summary": ("get", f"{grid}=100&summary=1", None),
+        "grid summary, top half": ("get", f"{grid}=50&summary=1&filter-field=total_marks", None),
         "marks of a candidate": ("get", f"/api/marks/?student={student}&question={question}", None),
         "section marks of a candidate": (
             "get",
@@ -79,6 +81,8 @@ NAMES = [
     "changed section mark",
     "grid",
     "grid, top half",
+    "grid summary",
+    "grid summary, top half",
     *sorted(ASKS_FOR_A_CANDIDATE),
 ]
 
@@ -200,6 +204,24 @@ def test_the_grid_has_the_ids_to_save_marks_with(fourth_year, blind_round):
             assert answer.student_id == student_of[row["candidate_code"]]
 
 
+def test_the_grid_summary_only_identifies_rows_by_code(fourth_year, blind_round):
+    top = blind_round.round_info.order_by("-_marks_obtained").first()
+    Candidate.objects.filter(pk=top.student_id).update(is_exterminated=True)
+    url = f"/api/round_candidates/get_marks_by_round/{blind_round.pk}/?summary=1&percent=100"
+    grid = fourth_year.get(url).json()
+    student_of = {code: student for student, code in codes(blind_round).items()}
+    shown = [row["candidate_code"] for row in grid["rows"]]
+    assert shown == sorted(student_of)
+    # An eliminated candidate stays in the cut, or its missing code would say who it is.
+    assert grid["cut"]["ids"][0] == codes(blind_round)[top.student_id]
+    assert set(grid["cut"]["ids"] + grid["cut"]["edge"]) <= set(shown)
+    for row in grid["rows"]:
+        assert set(row) & {"id", "records", "in_next_round", "panel", "submission_link"} == set()
+        for field, mark in row["mark_ids"].items():
+            model = Question_Status if field.startswith("q") else Sectional_Marks
+            assert model.objects.get(pk=mark).student_id == student_of[row["candidate_code"]]
+
+
 def test_codes_are_unique_random_and_stay_the_same(fourth_year, blind_round):
     first = codes(blind_round)
     assert None not in first.values()
@@ -291,7 +313,11 @@ def test_the_code_list_is_for_4th_years(fourth_year, third_year, second_year, bl
 @pytest.mark.parametrize("path", ["", "multiple_create/"])
 def test_candidates_cannot_move_on_until_names_are_shown(fourth_year, blind_round, path):
     interview = Round.objects.get(season=blind_round.season, type="IT")
-    info = blind_round.round_info.exclude(student__round_student_info__round=interview).first()
+    info = (
+        blind_round.round_info.filter(student__is_exterminated=False)
+        .exclude(student__round_student_info__round=interview)
+        .first()
+    )
     row = {"student": info.student_id, "round": interview.pk}
     move = {"path": f"/api/round_candidates/{path}", "data": [row] if path else row, "format": "json"}
 

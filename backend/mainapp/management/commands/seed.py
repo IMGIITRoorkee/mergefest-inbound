@@ -391,8 +391,8 @@ class Command(BaseCommand):
                 ),
             )
             total = 0
-            for section in rnd.section_round.all():
-                questions = list(section.question_section.all())
+            for section in rnd.section_round.order_by("pk"):
+                questions = list(section.question_section.order_by("pk"))
                 section_total = None
                 if questions:
                     for question in questions:
@@ -410,7 +410,7 @@ class Command(BaseCommand):
 
     def top(self, rnd, count):
         infos = Round_Info.objects.filter(round=rnd, _marks_obtained__isnull=False).order_by(
-            "-_marks_obtained"
+            "-_marks_obtained", "pk"
         )
         return [info.student for info in infos[:count]]
 

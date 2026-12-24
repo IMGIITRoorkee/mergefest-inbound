@@ -25,6 +25,7 @@ from mainapp.models import (
     Question_Status,
     Round,
     Round_Info,
+    RubricLine,
     Season,
     Section,
     Sectional_Marks,
@@ -196,6 +197,15 @@ DEVELOPER_ROUNDS = [
     ),
 ]
 
+# Question name: its rubric, as (line, max marks).
+RUBRICS = {
+    "Q3 Bus timings": [
+        ("Correct when buses are sorted", 4),
+        ("Handles a faster later bus", 3),
+        ("Explains complexity", 3),
+    ],
+}
+
 DESIGNER_ROUNDS = [
     (
         "Design task",
@@ -357,6 +367,10 @@ class Command(BaseCommand):
                         max_marks=max_marks,
                     )
                     question.asignee.set(self.rng.sample(users[:4], 2))
+                    RubricLine.objects.bulk_create(
+                        RubricLine(question=question, text=line, max_marks=marks, order=order)
+                        for order, (line, marks) in enumerate(RUBRICS.get(question_name, []))
+                    )
             rounds.append(rnd)
         return rounds
 

@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
 
@@ -12,7 +12,13 @@ class MarksWriteMixin:
         for row in rows:
             # Resolve the proposed season without inserting the mark.
             self.check_object_permissions(self.request, self.queryset.model(**row))
-        super().perform_create(serializer)
+        try:
+            with transaction.atomic():
+                super().perform_create(serializer)
+        except IntegrityError:
+            # The serializer found no such row, but another request has just saved it.
+            message = f"This student already has marks for this {self.mark_target_field}."
+            raise ValidationError({"non_field_errors": [message]}, code="unique")
 
     def perform_update(self, serializer):
         changes = serializer.validated_data

@@ -1,16 +1,15 @@
 from collections import defaultdict
 
+from django.db import transaction
 from django.db.models import Case, F, Q, Value, When
 from rest_framework import viewsets
 from mainapp.models import Round_Info
 from mainapp.models import Sectional_Marks
 from mainapp.models import Question_Status
-from mainapp.models import Candidate
 from mainapp.serializers.round_info import RoundInfoSerializer
 from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
-from mainapp.serializers import CandidateDefaultSerializer
 from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads
 from mainapp.permissions import blind_rounds, can_see_marks, is_blind
 from mainapp.models import Round
@@ -62,36 +61,33 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         serializer = Serializer(filtered_objects)
         return Response(serializer.data)
 
-    def create(self, request, format=None):
-        serializer = RoundInfoDefaultSerializer(data=request.data)
-        student = Candidate.objects.get(pk=request.data["student"])
-        studentSerializer = CandidateDefaultSerializer(student)
-        if studentSerializer.data["is_exterminated"]:
-            return Response("the student is exterminated")
-        else:
-            if serializer.is_valid():
-                check_names_are_shown([serializer.validated_data])
-                serializer.save()
-                create_empty_marks(request.data["student"], request.data["round"])
-                recalculate(request.data["round"])
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            errors = serializer.errors
+            if "detail" in errors:
+                errors = {"detail": errors["detail"][0]}
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+        check_names_are_shown([serializer.validated_data])
+        instance = serializer.save()
+        create_empty_marks(instance.student_id, instance.round_id)
+        recalculate(instance.round_id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(methods=["POST"], detail=False, url_name="multiple_create/")
+    @transaction.atomic
     def multiple_create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data, many=True)
-        if serializer.is_valid():
-            check_names_are_shown(serializer.validated_data)
-        try:
-            serializer.is_valid(raise_exception=True)
-            self.perform_create(serializer)
-            for data in request.data:
-                create_empty_marks(data["student"], data["round"])
-            for round_id in {data["round"] for data in request.data}:
-                recalculate(round_id)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        except:
-            return Response(status.HTTP_400_BAD_REQUEST)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        check_names_are_shown(serializer.validated_data)
+        self.perform_create(serializer)
+        for instance in serializer.instance:
+            create_empty_marks(instance.student_id, instance.round_id)
+        for round_id in {instance.round_id for instance in serializer.instance}:
+            recalculate(round_id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def rows_with_visible_marks(self, round_id):
         """The round's rows, or none if the user can't see this season's marks (the table is then empty)."""
@@ -242,16 +238,15 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             )
         serializer = RoundInfoDefaultSerializer(object, data=request.data, partial=True)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            return Response("wrong parameters")
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)(
             "Panel", {"type": "echo_message", "message": "Comment Changed"}
         )
         return Response(serializer.data)
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         round_info_serializer = RoundInfoDefaultSerializer(instance)
@@ -266,4 +261,4 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         instance.delete()
         recalculate(round_id)
 
-        return Response(data="successfully deleted")
+        return Response(status=status.HTTP_204_NO_CONTENT)

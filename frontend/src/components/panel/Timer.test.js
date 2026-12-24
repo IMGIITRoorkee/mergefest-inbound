@@ -6,13 +6,18 @@ import { vi } from "vitest";
 import BackendClient from "../../BackendClient";
 import panelModal, { setSeconds, setStudent } from "../../features/panelModalSlice";
 import theme from "../../features/themeSlice";
+import { api } from "../../services/api";
 import { buildTheme } from "../../theme";
 import Timer from "./Timer";
 
-vi.mock("../../BackendClient", () => ({ default: { post: vi.fn() } }));
+vi.mock("../../BackendClient", () => ({ default: { request: vi.fn() } }));
 
 test("End Round preserves the running interview until the server confirms success", async () => {
-  const store = configureStore({ reducer: { panelModal, theme } });
+  const store = configureStore({
+    reducer: { panelModal, theme, [api.reducerPath]: api.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(api.middleware),
+  });
   store.dispatch(setStudent(14));
   store.dispatch(setSeconds(45));
   const open = vi.fn();
@@ -25,19 +30,23 @@ test("End Round preserves the running interview until the server confirms succes
   );
 
   const button = screen.getByRole("button", { name: /end round/i });
-  BackendClient.post.mockRejectedValueOnce(new Error("network failure"));
+  BackendClient.request.mockRejectedValueOnce(new Error("network failure"));
   fireEvent.click(button);
-  expect(button).toBeDisabled();
+  await waitFor(() => expect(button).toBeDisabled());
   expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
   expect(open).not.toHaveBeenCalled();
   expect(store.getState().panelModal.student).toBe(14);
   expect(store.getState().panelModal.timer.seconds).toBe(45);
-  expect(BackendClient.post).toHaveBeenCalledTimes(1);
-  expect(BackendClient.post).toHaveBeenCalledWith(
-    "panels/1/end_interview/", undefined, { withXSRFToken: true },
+  expect(BackendClient.request).toHaveBeenCalledTimes(1);
+  expect(BackendClient.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: "panels/1/end_interview/",
+      method: "post",
+      withXSRFToken: true,
+    }),
   );
 
-  BackendClient.post.mockResolvedValueOnce({ status: 200 });
+  BackendClient.request.mockResolvedValueOnce({ status: 200, data: {} });
   fireEvent.click(button);
   await waitFor(() => expect(open).toHaveBeenCalledWith(true));
   expect(store.getState().panelModal.student).toBe(0);

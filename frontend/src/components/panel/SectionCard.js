@@ -10,9 +10,8 @@ import { useForm } from "react-hook-form";
 import { Controller } from "react-hook-form";
 import { useSelector } from "react-redux";
 import themes from "../../theme";
-import { useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import BackendClient from "../../BackendClient";
+import { useUpdateSectionalMarkMutation } from "../../services/api";
 
 export default function SectionCard(props) {
   const {
@@ -21,13 +20,14 @@ export default function SectionCard(props) {
     setValue,
     formState: { errors },
   } = useForm();
+  const [updateSectionalMark] = useUpdateSectionalMarkMutation();
   useEffect(() => {
     setValue("marks", props.sectionData.marks);
     setValue("comment", props.sectionData.comment);
-  }, []);
+  }, [props.sectionData, setValue]);
 
   const onSubmit = (data) => {
-    BackendClient.patch("sectional_marks/" + props.sectionData.id + "/", data);
+    updateSectionalMark({ id: props.sectionData.id, ...data });
   };
   const theme = useSelector((state) => state.theme.theme);
   return (

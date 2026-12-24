@@ -1,6 +1,5 @@
 import { Box, Fab } from "@mui/material";
 import { useEffect, useState } from "react";
-import BackendClient from "../../BackendClient";
 import BeginPanelModal from "./BeginPanelModal";
 import StudentDetails from "./StudentDetails";
 import Timer from "./Timer";
@@ -11,34 +10,28 @@ import CurrentRound from "./CurrrentRound";
 import Result from "./Result";
 import {
   setMinutes,
-  setHours,
   setSeconds,
   resetTimer,
   increaseHours,
   increaseMinutes,
   increaseSeconds,
 } from "../../features/panelModalSlice";
+import { useGetPanelQuery } from "../../services/api";
+
 export default function PanelContent(props) {
-  const [panelInfo, setPanelInfo] = useState();
+  const { data: panelInfo } = useGetPanelQuery(props.id, { skip: !props.id });
   const [ChatAnchorEl, setChatAnchorEl] = useState();
-  const student = useSelector((state) => state.panelModal.studentData.id);
+  const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
-  useEffect(() => {
-    BackendClient.get("panels/" + props.id + "/").then((res) => {
-      console.log(res.data, "panelinfo");
-      setPanelInfo(res.data);
-    });
-  }, [props.id]);
   const timer = useSelector((state) => state.panelModal.timer);
   const [open, setOpen] = useState(!Boolean(student));
-  const [s, SS] = useState("NO");
   useEffect(() => {
     if (!student) return;
     let timer = setInterval(() => {
       dispatch(increaseSeconds());
     }, 1000);
     return () => clearInterval(timer);
-  }, [student]);
+  }, [student, dispatch]);
 
   useEffect(() => {
     if (timer.seconds > 59) {
@@ -50,12 +43,11 @@ export default function PanelContent(props) {
         dispatch(increaseHours());
       }
     }
-  }, [timer.seconds]);
+  }, [timer.seconds, timer.minutes, dispatch]);
   return (
     <Box>
       {panelInfo != null ? (
         <Box>
-          {console.log(s)}
           <BeginPanelModal
             open={open}
             setOpen={setOpen}
@@ -77,7 +69,7 @@ export default function PanelContent(props) {
       ) : (
         <></>
       )}
-      {student && <CurrentRound />}
+      {Boolean(student) && <CurrentRound />}
       <Result />
       <Fab
         color="secondary"

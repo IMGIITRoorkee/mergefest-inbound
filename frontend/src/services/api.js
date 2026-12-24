@@ -13,7 +13,13 @@ import BackendClient from "../BackendClient";
 // Uses BackendClient (axios), so requests carry the session cookie and CSRF token like the rest of the app.
 async function backendQuery({ url, method = "get", data, params }) {
   try {
-    const response = await BackendClient.request({ url, method, data, params });
+    const response = await BackendClient.request({
+      url,
+      method,
+      data,
+      params,
+      withXSRFToken: true,
+    });
     return { data: response.data };
   } catch (error) {
     return {
@@ -28,7 +34,16 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season"],
+  tagTypes: [
+    "Season",
+    "Panel",
+    "Round",
+    "RoundCandidate",
+    "Candidate",
+    "SectionalMark",
+    "Project",
+    "PanelChat",
+  ],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -50,6 +65,84 @@ export const api = createApi({
       query: (id) => ({ url: `seasons/${id}/`, method: "delete" }),
       invalidatesTags: ["Season"],
     }),
+    // Panel room endpoints
+    getPanel: build.query({
+      query: (id) => ({ url: `panels/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Panel", id }],
+    }),
+    getRounds: build.query({
+      query: (seasonId) => ({ url: "rounds/", params: { season: seasonId } }),
+      providesTags: ["Round"],
+    }),
+    getRound: build.query({
+      query: (id) => ({ url: `rounds/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Round", id }],
+    }),
+    getRoundCandidates: build.query({
+      query: ({ round, student } = {}) => ({
+        url: "round_candidates/",
+        params: {
+          ...(round != null ? { round } : {}),
+          ...(student != null ? { student } : {}),
+        },
+      }),
+      providesTags: ["RoundCandidate"],
+    }),
+    getCandidate: build.query({
+      query: (id) => ({ url: `candidates/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Candidate", id }],
+    }),
+    getSectionalMarks: build.query({
+      query: ({ round, student }) => ({
+        url: "sectional_marks/",
+        params: { section__round: round, student },
+      }),
+      providesTags: ["SectionalMark"],
+    }),
+    getProjectsByRound: build.query({
+      query: (roundId) => ({
+        url: `round_candidates/get_projects_by_round/${roundId}/`,
+      }),
+      providesTags: (result, error, roundId) => [{ type: "Project", id: roundId }],
+    }),
+    getPanelChats: build.query({
+      query: (panelId) => ({ url: "chats/", params: { panel: panelId } }),
+      providesTags: (result, error, panelId) => [{ type: "PanelChat", id: panelId }],
+    }),
+    updatePanel: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `panels/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "Panel", id }],
+    }),
+    endInterview: build.mutation({
+      query: (id) => ({
+        url: `panels/${id}/end_interview/`,
+        method: "post",
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Panel", id },
+        "RoundCandidate",
+      ],
+    }),
+    updateRoundCandidate: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["RoundCandidate"],
+    }),
+    updateSectionalMark: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `sectional_marks/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["SectionalMark", "RoundCandidate"],
+    }),
   }),
 });
 
@@ -58,4 +151,16 @@ export const {
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
+  useGetPanelQuery,
+  useGetRoundsQuery,
+  useGetRoundQuery,
+  useGetRoundCandidatesQuery,
+  useGetCandidateQuery,
+  useGetSectionalMarksQuery,
+  useGetProjectsByRoundQuery,
+  useGetPanelChatsQuery,
+  useUpdatePanelMutation,
+  useEndInterviewMutation,
+  useUpdateRoundCandidateMutation,
+  useUpdateSectionalMarkMutation,
 } = api;

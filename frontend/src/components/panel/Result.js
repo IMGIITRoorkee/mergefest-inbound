@@ -2,14 +2,22 @@ import { Box, Button, FormControl, TextField, Typography } from "@mui/material";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
-import BackendClient from "../../BackendClient";
 import RoundMovePopover from "../season/RoundMovePopOver";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
+import {
+  useGetRoundCandidatesQuery,
+  useUpdateRoundCandidateMutation,
+} from "../../services/api";
 
 export default function Result(props) {
   const round = useSelector((state) => state.panelModal.round);
   const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
+  const { data: roundInfo = [] } = useGetRoundCandidatesQuery(
+    { round, student },
+    { skip: !round || !student },
+  );
+  const [updateRoundCandidate] = useUpdateRoundCandidateMutation();
   const {
     control,
     handleSubmit,
@@ -17,21 +25,10 @@ export default function Result(props) {
     formState: { errors },
   } = useForm();
   const onSubmit = async (data) => {
-    const roundInfo = await BackendClient.get(
-      "round_candidates/?round=" + round + "&student=" + student
-    ).then((res) => {
-      return res.data;
-    });
-    for (let x in roundInfo) {
-      let rmks = " ";
-      if (roundInfo[x].remarks != null) {
-        rmks = roundInfo[x].remarks + " ; " + data.comment;
-      } else {
-        rmks = data.comment;
-      }
-      BackendClient.patch("round_candidates/" + roundInfo[x].id + "/", {
-        remarks: rmks,
-      });
+    for (const entry of roundInfo) {
+      const rmks =
+        entry.remarks != null ? entry.remarks + " ; " + data.comment : data.comment;
+      await updateRoundCandidate({ id: entry.id, remarks: rmks });
     }
   };
   const theme = useSelector((state) => state.theme.theme);

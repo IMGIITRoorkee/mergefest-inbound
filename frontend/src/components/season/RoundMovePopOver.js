@@ -19,7 +19,7 @@ export default function RoundMovePopover(props) {
 
   const [error, setError] = React.useState("");
   const showBulkError = (e) =>
-    setError(e.response?.data?.detail || "Could not move the candidates.");
+    setError(roundCandidateError(e, "Could not move the candidates."));
 
   const handleClose = () => {
     dispatch(setAnchorEl(null));
@@ -29,11 +29,7 @@ export default function RoundMovePopover(props) {
   const id = open ? "simple" : undefined;
   return (
     <>
-      <Snackbar
-        open={Boolean(error)}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        onClose={() => setError("")}
-      >
+      <Snackbar open={Boolean(error)} onClose={() => setError("")}>
         <Alert severity="error" onClose={() => setError("")}>
           {error}
         </Alert>
@@ -59,24 +55,20 @@ export default function RoundMovePopover(props) {
                 <ListItemButton
                   onClick={() => {
                     if (props.fromPanel) {
-                      BackendClient.post(
-                        "round_candidates/",
-                        { round: data.id, student: student_id, panel: panel_id },
-                        { withXSRFToken: true },
-                      )
+                      BackendClient.post("round_candidates/", {
+                        round: data.id,
+                        student: student_id,
+                        panel: panel_id,
+                      })
                         .then((res) => {
-                          return BackendClient.post(
-                            "info/",
-                            {
-                              information: "Moved To Round " + data.name,
-                              remarks: "",
-                              student: student_id,
-                              is_conveyed: false,
-                              season: seasonid,
-                              round_info: res.data.id,
-                            },
-                            { withXSRFToken: true },
-                          ).catch((e) => {
+                          return BackendClient.post("info/", {
+                            information: "Moved To Round " + data.name,
+                            remarks: "",
+                            student: student_id,
+                            is_conveyed: false,
+                            season: seasonid,
+                            round_info: res.data.id,
+                          }).catch((e) => {
                             setError(roundCandidateError(
                               e,
                               "The candidate moved, but the call-list entry could not be created.",

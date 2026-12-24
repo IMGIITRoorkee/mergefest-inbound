@@ -126,11 +126,9 @@ export default function InformationTable() {
           }
           setError("");
           try {
-            await BackendClient.patch(
-              `round_candidates/${newRow.roundInfoId}/`,
-              { time_start: newRow.DateAndTime },
-              { withXSRFToken: true, headers: { "Content-Type": "application/json" } },
-            );
+            await BackendClient.patch(`round_candidates/${newRow.roundInfoId}/`, {
+              time_start: newRow.DateAndTime,
+            });
             return newRow;
           } catch (e) {
             setError(roundCandidateError(e, "Could not save the interview time."));

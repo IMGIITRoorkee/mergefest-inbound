@@ -27,11 +27,7 @@ export default function Result(props) {
       });
       for (const row of roundInfo) {
         const remarks = row.remarks == null ? data.comment : row.remarks + " ; " + data.comment;
-        await BackendClient.patch(
-          `round_candidates/${row.id}/`,
-          { remarks },
-          { withXSRFToken: true },
-        );
+        await BackendClient.patch(`round_candidates/${row.id}/`, { remarks });
       }
     } catch (e) {
       setError(roundCandidateError(e, "Could not save the comment."));

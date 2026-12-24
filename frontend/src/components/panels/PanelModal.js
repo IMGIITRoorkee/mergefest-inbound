@@ -136,11 +136,7 @@ export default function PanelModal() {
       });
       for (const row of roundInfo) {
         const remarks = row.remarks == null ? data.message : row.remarks + " , " + data.message;
-        await BackendClient.patch(
-          `round_candidates/${row.id}/`,
-          { remarks },
-          { withXSRFToken: true },
-        );
+        await BackendClient.patch(`round_candidates/${row.id}/`, { remarks });
       }
     } catch (e) {
       setCommentError(roundCandidateError(e, "Could not save the comment."));

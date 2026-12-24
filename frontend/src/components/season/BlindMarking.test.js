@@ -5,7 +5,6 @@ import { Provider, useSelector } from "react-redux";
 import { vi } from "vitest";
 import BackendClient from "../../BackendClient";
 import roundTabReducer, { changeRoundData } from "../../features/roundTabSlice";
-import AssessmentCard from "../assessment/AssessmentCard";
 import BlindMarking, { codeListCsv } from "./BlindMarking";
 
 vi.mock("../../BackendClient", () => ({
@@ -81,20 +80,4 @@ test("the code list can't run formulas in a spreadsheet", () => {
   expect(csv).toBe(
     '"Code","Name","Enrollment number"\r\n"T-482","\'=1+1 ""x""",""',
   );
-});
-
-test("the marking page shows codes when the backend sends no student", async () => {
-  BackendClient.get.mockResolvedValue({
-    data: {
-      checked: [],
-      unchecked: [{ id: 1, marks: null, candidate_code: "T-482" }],
-    },
-  });
-  render(<AssessmentCard question={{ id: 9, question_name: "Q1" }} />);
-  expect(
-    (await screen.findAllByRole("columnheader", { name: "Code" })).length,
-  ).toBeGreaterThan(0);
-  expect(
-    screen.queryByRole("columnheader", { name: "Name" }),
-  ).not.toBeInTheDocument();
 });

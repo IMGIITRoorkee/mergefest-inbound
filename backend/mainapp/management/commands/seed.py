@@ -25,6 +25,7 @@ from mainapp.models import (
     Question_Status,
     Round,
     Round_Info,
+    RubricLine,
     Season,
     Section,
     Sectional_Marks,
@@ -196,6 +197,15 @@ DEVELOPER_ROUNDS = [
     ),
 ]
 
+# Question name: its rubric, as (line, max marks).
+RUBRICS = {
+    "Q3 Bus timings": [
+        ("Correct when buses are sorted", 4),
+        ("Handles a faster later bus", 3),
+        ("Explains complexity", 3),
+    ],
+}
+
 DESIGNER_ROUNDS = [
     (
         "Design task",
@@ -357,6 +367,10 @@ class Command(BaseCommand):
                         max_marks=max_marks,
                     )
                     question.asignee.set(self.rng.sample(users[:4], 2))
+                    RubricLine.objects.bulk_create(
+                        RubricLine(question=question, text=line, max_marks=marks, order=order)
+                        for order, (line, marks) in enumerate(RUBRICS.get(question_name, []))
+                    )
             rounds.append(rnd)
         return rounds
 
@@ -377,8 +391,8 @@ class Command(BaseCommand):
                 ),
             )
             total = 0
-            for section in rnd.section_round.all():
-                questions = list(section.question_section.all())
+            for section in rnd.section_round.order_by("pk"):
+                questions = list(section.question_section.order_by("pk"))
                 section_total = None
                 if questions:
                     for question in questions:
@@ -396,7 +410,7 @@ class Command(BaseCommand):
 
     def top(self, rnd, count):
         infos = Round_Info.objects.filter(round=rnd, _marks_obtained__isnull=False).order_by(
-            "-_marks_obtained"
+            "-_marks_obtained", "pk"
         )
         return [info.student for info in infos[:count]]
 

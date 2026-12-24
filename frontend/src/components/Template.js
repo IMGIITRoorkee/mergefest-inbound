@@ -130,7 +130,7 @@ function yearLabel(year) {
 }
 
 // The season the season-wide links open: the one in the URL, else the last one picked, else the newest.
-function useCurrentSeason() {
+export function useCurrentSeason() {
   const { data: seasons = [] } = useGetSeasonsQuery();
   const location = useLocation();
   const fromUrl = new URLSearchParams(location.search).get("sid");
@@ -151,6 +151,7 @@ function useCurrentSeason() {
 function SeasonPicker({ seasons, current }) {
   const t = useTheme().palette.tokens;
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [anchor, setAnchor] = useState(null);
   return (
     <>
@@ -190,7 +191,9 @@ function SeasonPicker({ seasons, current }) {
             onClick={() => {
               setAnchor(null);
               localStorage.setItem(SEASON_KEY, season.id);
-              navigate(`/season?sid=${season.id}`);
+              // Marking has its own page for each season; everywhere else, open the season.
+              const page = pathname === "/assessment" ? pathname : "/season";
+              navigate(`${page}?sid=${season.id}`);
             }}
           >
             {season.name}

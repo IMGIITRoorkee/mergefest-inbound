@@ -11,6 +11,7 @@ import Shell from "../components/Template";
 import {
   IconTile,
   InitialsAvatar,
+  Kbd,
   NotMarked,
   PageHeader,
   ProgressRow,
@@ -184,6 +185,12 @@ export default function Kit() {
             ].map((name) => (
               <InitialsAvatar key={name} name={name} />
             ))}
+          </Box>
+        </Section>
+
+        <Section title="Keyboard hints">
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <Kbd>Enter</Kbd> save <Kbd>J</Kbd> <Kbd>K</Kbd> move
           </Box>
         </Section>
 

@@ -9,9 +9,11 @@ from mainapp.serializers import QuestionSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
-from mainapp.permissions import SeniorsOnly
+from mainapp.permissions import MarksPermission, SeniorsOnly
 from rest_framework.permissions import IsAuthenticated
 from mainapp.serializers import QuestionDefaultSerializer
+from mainapp.serializers.rubric import RubricLineSerializer
+from mainapp.marking import replace_rubric
 from rest_framework.decorators import action
 from rest_framework import status
 from rest_framework.response import Response
@@ -32,6 +34,9 @@ class QuestionViewSet(viewsets.ModelViewSet):
         if self.action == "retrieve":
             return QuestionSerializer
         return QuestionDefaultSerializer
+
+    def season_of(self, question):
+        return question.section.round.season
 
     def destroy(self, request, pk, *args, **kwargs):
         instance = self.get_object()
@@ -58,6 +63,16 @@ class QuestionViewSet(viewsets.ModelViewSet):
             recalculate(instance.section.round_id)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # A rubric decides how answers are marked, so writing one takes what writing a mark takes.
+    @action(methods=["PUT"], detail=True, permission_classes=[MarksPermission])
+    def rubric(self, request, pk):
+        """Replace the question's rubric. All lines come together, because they must add up to its max marks."""
+        question = self.get_object()
+        serializer = RubricLineSerializer(data=request.data, many=True)
+        serializer.is_valid(raise_exception=True)
+        replace_rubric(question, serializer.validated_data)
+        return Response(QuestionSerializer(self.get_object()).data)
 
     @action(methods=["POST"], detail=False, url_name="multiple_create/")
     def multiple_create(self, request, *args, **kwargs):

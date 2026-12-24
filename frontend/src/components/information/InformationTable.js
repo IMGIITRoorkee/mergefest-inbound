@@ -136,7 +136,9 @@ export default function InformationTable() {
         email: data.student.email,
         conveyed: data.is_conveyed,
         studentID: data.student.id,
-        DateAndTime: data.round_info?.time_start ?? null,
+        DateAndTime: data.round_info?.time_start
+          ? new Date(data.round_info.time_start)
+          : null,
         roundInfoId: data.round_info?.id ?? null,
       })),
     [informationData],
@@ -164,7 +166,10 @@ export default function InformationTable() {
           if (event.field === "DateAndTime" && event.row.roundInfoId) {
             updateRoundCandidateTime({
               id: event.row.roundInfoId,
-              time_start: event.value,
+              time_start:
+                event.value instanceof Date
+                  ? event.value.toISOString()
+                  : event.value,
             });
           }
         })}

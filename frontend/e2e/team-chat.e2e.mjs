@@ -8,7 +8,17 @@ test("two people chat live, on a laptop and a phone, and stay at the newest mess
   await signIn(laptop, USERS.fourthYear);
   // The phone layout has no sidebar, so signIn's check for the name doesn't fit here.
   await phone.goto(`${API}dev_login/?username=${USERS.secondYear.username}`);
+  // Hold the first fetch back: an empty list isn't "no messages" until it's over.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await laptop.route("**/api/chats/**", async (route) => {
+    await held;
+    await route.continue();
+  });
   await laptop.goto("/chat");
+  await expect(laptop.getByText("Loading messages…")).toBeVisible();
+  await expect(laptop.getByText("No messages yet")).toHaveCount(0);
+  release();
   await phone.goto("/chat");
   // Seeded, so both have loaded; then wait for the live connections.
   for (const page of [laptop, phone]) {

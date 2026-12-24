@@ -1,5 +1,5 @@
 // The team chat: one room for all of IMG.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Box, Button, Card, Typography } from "@mui/material";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -22,6 +22,8 @@ export default function ChatContent() {
   const dispatch = useDispatch();
   const { list, content, onScroll, unread, onArrive, toNewest } = useNewest();
   const days = useMemo(() => groupChats(chats), [chats]);
+  // Until the first fetch is over, an empty list doesn't mean there are no messages.
+  const [loading, setLoading] = useState(true);
 
   const send = useSocket(channels.chat(0), (data) => {
     const chat = readChat(data);
@@ -31,7 +33,7 @@ export default function ChatContent() {
   });
 
   useEffect(() => {
-    getChats()(dispatch);
+    getChats()(dispatch).finally(() => setLoading(false));
   }, [dispatch]);
 
   const onSend = (message) => {
@@ -87,7 +89,7 @@ export default function ChatContent() {
                 <Typography
                   sx={{ color: "text.secondary", textAlign: "center" }}
                 >
-                  No messages yet
+                  {loading ? "Loading messages…" : "No messages yet"}
                 </Typography>
               )}
               {days.map((day) => [

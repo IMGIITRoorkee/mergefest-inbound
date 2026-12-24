@@ -5,8 +5,9 @@ import getInformation from "../../requests/getInformation";
 import { useSelector, useDispatch } from "react-redux";
 import { useEffect } from "react";
 import BackendClient from "../../BackendClient";
-import { Button } from "@mui/material";
-import { commitCellEdits, firstPage } from "../grid";
+import { Alert, Button } from "@mui/material";
+import { firstPage } from "../grid";
+import roundCandidateError from "../../requests/roundCandidateError";
 
 const columns = [
   { field: "id", headerName: "ID", flex: 1, headerClassName: "headers" },
@@ -67,6 +68,7 @@ const columns = [
 
 export default function InformationTable() {
   const dispatch = useDispatch();
+  const [error, setError] = React.useState("");
   const informationData = useSelector(
     (state) => state.information.informationData,
   );
@@ -77,6 +79,12 @@ export default function InformationTable() {
   }, [dispatch, seasonValue]);
   const rows2 = [
     informationData.map((data, id) => {
+      let dateAndTime = null;
+      if (data.round_info.time_start) {
+        // The API returns DD-MM-YYYY HH:mm:ss in Asia/Kolkata. The grid needs a Date.
+        const [day, month, year, time] = data.round_info.time_start.split(/[- ]/);
+        dateAndTime = new Date(`${year}-${month}-${day}T${time}+05:30`);
+      }
       return {
         id: data.id,
         name: data.student.name,
@@ -85,12 +93,18 @@ export default function InformationTable() {
         email: data.student.email,
         conveyed: data.is_conveyed,
         studentID: data.student.id,
-        DateAndTime: data.round_info.time_start,
+        DateAndTime: dateAndTime,
+        roundInfoId: data.round_info.id,
       };
     }),
   ];
   return (
     <div style={{ height: "86vh", width: "100%" }}>
+      {error && (
+        <Alert severity="error" onClose={() => setError("")}>
+          {error}
+        </Alert>
+      )}
       <DataGrid
         rows={rows2[0]}
         columns={columns}
@@ -106,19 +120,21 @@ export default function InformationTable() {
             color: "secondary.main",
           },
         }}
-        processRowUpdate={commitCellEdits((event) => {
-          let current_date = new Date();
-          console.log(event.value, typeof event.value);
-          console.log("current_data", current_date, typeof current_date);
-
-          BackendClient.get("info/" + event.id + "/").then((res) => {
-            BackendClient.patch(
-              "round_candidates/" + res.data.round_info.id + "/",
-
-              { time_start: event.value },
-            );
-          });
-        })}
+        processRowUpdate={async (newRow, oldRow) => {
+          if (newRow.DateAndTime?.getTime() === oldRow.DateAndTime?.getTime()) {
+            return newRow;
+          }
+          setError("");
+          try {
+            await BackendClient.patch(`round_candidates/${newRow.roundInfoId}/`, {
+              time_start: newRow.DateAndTime,
+            });
+            return newRow;
+          } catch (e) {
+            setError(roundCandidateError(e, "Could not save the interview time."));
+            return oldRow;
+          }
+        }}
         showToolbar
       />
     </div>

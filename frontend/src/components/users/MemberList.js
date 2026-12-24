@@ -1,6 +1,7 @@
 // The members: a table on laptops, a single-column list on phones.
 import {
   Box,
+  Link,
   Table,
   TableBody,
   TableCell,
@@ -14,7 +15,7 @@ import { InitialsAvatar } from "../../design/components";
 import { space } from "../../design/tokens";
 import { roleName, yearName } from "./roles";
 
-const gutter = `${space.cardPadding}px`;
+const gutter = space.cardPadding / 8; // the theme's spacing step is 8
 
 function PhoneList({ members }) {
   const t = useTheme().palette.tokens;
@@ -30,7 +31,8 @@ function PhoneList({ members }) {
             gap: 1.5,
             px: gutter,
             py: 1.5,
-            borderTop: `1px solid ${t.line}`,
+            borderTop: 1,
+            borderColor: t.line,
             "&:first-of-type": { borderTop: 0 },
           }}
         >
@@ -40,9 +42,9 @@ function PhoneList({ members }) {
               {member.name}
             </Typography>
             <Typography variant="body2" sx={{ color: t.ink3 }}>
-              {[yearName(member.year), roleName(member.year)]
-                .filter(Boolean)
-                .join(" · ")}
+              {member.year
+                ? `${yearName(member.year)} · ${roleName(member.year)}`
+                : yearName(member.year)}
             </Typography>
           </Box>
         </Box>
@@ -77,6 +79,7 @@ function MemberTable({ members }) {
           <TableCell>Name</TableCell>
           <TableCell>Year</TableCell>
           <TableCell>Role</TableCell>
+          <TableCell>Email</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -92,6 +95,19 @@ function MemberTable({ members }) {
             </TableCell>
             <TableCell>{yearName(member.year)}</TableCell>
             <TableCell>{roleName(member.year)}</TableCell>
+            <TableCell sx={{ overflowWrap: "anywhere" }}>
+              {member.email ? (
+                <Link
+                  href={`mailto:${member.email}`}
+                  underline="hover"
+                  sx={{ color: t.ink2 }}
+                >
+                  {member.email}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

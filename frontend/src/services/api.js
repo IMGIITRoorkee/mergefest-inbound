@@ -28,7 +28,7 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season"],
+  tagTypes: ["Season", "User"],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -50,6 +50,10 @@ export const api = createApi({
       query: (id) => ({ url: `seasons/${id}/`, method: "delete" }),
       invalidatesTags: ["Season"],
     }),
+    getUsers: build.query({
+      query: () => ({ url: "users/" }),
+      providesTags: ["User"],
+    }),
   }),
 });
 
@@ -58,4 +62,5 @@ export const {
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
+  useGetUsersQuery,
 } = api;

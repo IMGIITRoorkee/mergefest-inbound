@@ -1,22 +1,30 @@
 import { useState } from "react";
-import { useSelector } from "react-redux";
-import { InputAdornment, TextField, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  InputAdornment,
+  TextField,
+  Typography,
+} from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import { PageHeader, SectionCard } from "../../design/components";
+import { useGetUsersQuery } from "../../services/api";
 import MemberList from "./MemberList";
 
 export default function UsersContent() {
   const t = useTheme().palette.tokens;
-  const { userListData, isLoading } = useSelector((state) => state.userList);
+  const { data, isFetching, refetch } = useGetUsersQuery();
   const [search, setSearch] = useState("");
 
-  const members = userListData.filter((user) => user.name);
+  const members = (data || []).filter((user) => user.name);
   const query = search.trim().toLowerCase();
   const shown = members.filter((member) =>
     member.name.toLowerCase().includes(query),
   );
-  const loading = isLoading && members.length === 0;
+  // isFetching, not isLoading, so a retry after an error counts as loading too.
+  const loading = !data && isFetching;
+  const failed = !data && !isFetching;
 
   let message = null;
   if (loading) message = "Loading members…";
@@ -28,9 +36,9 @@ export default function UsersContent() {
       <PageHeader
         title="Members"
         meta={
-          loading
-            ? []
-            : [`${members.length} ${members.length === 1 ? "member" : "members"}`]
+          data
+            ? [`${members.length} ${members.length === 1 ? "member" : "members"}`]
+            : []
         }
       />
       <TextField
@@ -53,9 +61,18 @@ export default function UsersContent() {
       />
       <SectionCard
         title="All members"
-        aside={query ? `${shown.length} of ${members.length}` : undefined}
+        aside={data && query ? `${shown.length} of ${members.length}` : undefined}
       >
-        {message ? (
+        {failed ? (
+          <Box role="alert" sx={{ textAlign: "center", px: 2, py: 4 }}>
+            <Typography sx={{ color: t.ink2, mb: 2 }}>
+              Couldn't load the members
+            </Typography>
+            <Button variant="outlined" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Box>
+        ) : message ? (
           <Typography
             role="status"
             sx={{ color: t.ink2, textAlign: "center", px: 2, py: 4 }}

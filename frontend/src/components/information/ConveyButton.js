@@ -1,27 +1,15 @@
 import Switch from "@mui/material/Switch";
-import BackendClient from "../../BackendClient";
-import { useState } from "react";
-export default function ConveyButton(props) {
-  const [checked, changechecked] = useState(props.checked.value);
-  const handleChange = (id, value, information, SID) => {
-    changechecked(!checked);
-    BackendClient.patch("info/" + id + "/", {
-      is_conveyed: !value,
-    });
-  };
 
+export default function ConveyButton(props) {
   return (
     <div>
       <Switch
-        checked={checked}
+        checked={Boolean(props.checked.value)}
         color="secondary"
         onChange={() => {
-          handleChange(
-            props.checked.row.id,
-            props.checked.formattedValue,
-            props.checked.row.information,
-            props.checked.row.studentID
-          );
+          if (props.onToggle) {
+            props.onToggle(props.checked.row.id, !props.checked.value);
+          }
         }}
       />
     </div>

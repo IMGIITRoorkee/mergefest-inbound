@@ -28,7 +28,7 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season"],
+  tagTypes: ["Season", "Information"],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -50,6 +50,29 @@ export const api = createApi({
       query: (id) => ({ url: `seasons/${id}/`, method: "delete" }),
       invalidatesTags: ["Season"],
     }),
+    getInformation: build.query({
+      query: (seasonId) => ({ url: "info/", params: { season: seasonId } }),
+      providesTags: ["Information"],
+    }),
+    updateInformation: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `info/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["Information"],
+    }),
+    sendInformationEmail: build.mutation({
+      query: (id) => ({ url: `info/${id}/email/`, method: "post" }),
+    }),
+    updateRoundCandidateTime: build.mutation({
+      query: ({ id, time_start }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: { time_start },
+      }),
+      invalidatesTags: ["Information"],
+    }),
   }),
 });
 
@@ -58,4 +81,8 @@ export const {
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
+  useGetInformationQuery,
+  useUpdateInformationMutation,
+  useSendInformationEmailMutation,
+  useUpdateRoundCandidateTimeMutation,
 } = api;

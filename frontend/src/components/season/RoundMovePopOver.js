@@ -5,6 +5,7 @@ import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 import { Alert, List, ListItem, ListItemButton, Snackbar } from "@mui/material";
 import moveRound from "../../requests/MoveRound";
 import BackendClient from "../../BackendClient";
+import { api } from "../../services/api";
 
 export default function RoundMovePopover(props) {
   const dispatch = useDispatch();
@@ -61,7 +62,7 @@ export default function RoundMovePopover(props) {
                         panel: panel_id,
                       })
                         .then((res) => {
-                          BackendClient.post("info/", {
+                          return BackendClient.post("info/", {
                             information: "Moved To Round " + data.name,
                             remarks: "",
                             student: student_id,
@@ -69,6 +70,9 @@ export default function RoundMovePopover(props) {
                             season: seasonid,
                             round_info: res.data.id,
                           });
+                        })
+                        .then(() => {
+                          dispatch(api.util.invalidateTags(["Information"]));
                         })
                         .catch(showError);
                     } else {

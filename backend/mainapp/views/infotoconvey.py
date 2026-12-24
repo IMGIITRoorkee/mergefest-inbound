@@ -5,12 +5,12 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 from rest_framework.permissions import IsAuthenticated
 from mainapp.serializers.infotoconvey import InfoToConveyCreateSerializer
-from mainapp.serializers.infotoconvey import InfoToConveySerializer
 from rest_framework.decorators import action
 from rest_framework import status
 from rest_framework.response import Response
 from django.core.mail import send_mail
 from django.conf import settings
+from django.utils import timezone
 
 
 class InfoToConveyViewSet(viewsets.ModelViewSet):
@@ -36,23 +36,25 @@ class InfoToConveyViewSet(viewsets.ModelViewSet):
         self.perform_create(serializer)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    @action(methods=["POST"], detail=False, url_name="email", url_path="email")
-    def email(
-        self,
-        request,
-    ):
-        data = request.data
+    @action(methods=["POST"], detail=True, url_name="email", url_path="email")
+    def email(self, request, pk=None):
+        info = self.get_object()
+        recipient = (info.student.email or "").strip()
+        if not recipient:
+            return Response(
+                {"detail": "Candidate has no email address."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         subject = "IMG Recruitment"
-        message = (
-            "Congratulations you have  been "
-            + data["data"]["information"]
-            + " and your next round has been scheduled on "
-            + data["data"]["DateAndTime"].strftime()
-        )
-        email_from = settings.EMAIL_HOST_USER
-        recipient_list = [
-            data["data"]["email"],
-        ]
-        send_mail(subject, message, email_from, recipient_list)
-        return Response({"data": "redirect to a new page"})
+        if info.round_info and info.round_info.time_start:
+            scheduled_at = timezone.localtime(info.round_info.time_start).strftime("%d %b %Y, %I:%M %p")
+            message = (
+                f"Congratulations, you have been {info.information} "
+                f"and your next round has been scheduled on {scheduled_at}."
+            )
+        else:
+            message = f"Congratulations, you have been {info.information}."
+
+        send_mail(subject, message, settings.EMAIL_HOST_USER, [recipient])
+        return Response({"detail": "Email sent."}, status=status.HTTP_200_OK)

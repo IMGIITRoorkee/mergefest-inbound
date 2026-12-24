@@ -5,7 +5,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from rest_framework.validators import UniqueTogetherValidator
 
-from mainapp.models import Candidate, Question_Status, Round_Info, Sectional_Marks
+from mainapp.models import Candidate, Question_Status, Round_Info, RubricMark, Sectional_Marks
 
 BEFORE = ("mainapp", "0034_rubric_and_marked_by")
 AFTER = ("mainapp", "0035_unique_marks")
@@ -206,6 +206,40 @@ def test_migration_keeps_interview_marks_and_comments(old_round, capsys, comment
     assert "CHECK" in output
     # Interview remarks are private.
     assert not any(comment in output for comment in comments if comment)
+
+
+@pytest.mark.parametrize(
+    "marks,rubric_on,kept,lines",
+    [
+        ([4, 4], [1], 0, [3, 1]),
+        ([4, 4], [0, 1], 0, [3, 1]),
+        ([4, 4, 4], [1, 2], 0, [3, 1]),
+        ([4, 6], [0], 1, []),
+    ],
+    ids=["moved to the kept answer", "kept answer has its own", "from one copy only", "not if marks differ"],
+)
+def test_migration_keeps_rubric_marks_and_comments(old_round, marks, rubric_on, kept, lines):
+    get, _, written, _, student = old_round
+    question = get("Question").objects.create(section=written, question_text="?", max_marks=10)
+    rubric = [get("RubricLine").objects.create(question=question, text="?", max_marks=5) for _ in range(2)]
+    rows = [
+        get("Question_Status").objects.create(
+            question=question, student=student, marks=m, comment=f"Note {i}"
+        )
+        for i, m in enumerate(marks)
+    ]
+    for i in rubric_on:
+        for line, line_marks in zip(rubric, [3, 1]):
+            get("RubricMark").objects.create(line=line, answer=rows[i], marks=line_marks)
+
+    migrate(AFTER)
+
+    row = Question_Status.objects.get(question=question.pk, student=student.pk)
+    assert (row.pk, row.marks) == (rows[kept].pk, marks[kept])
+    assert sorted(row.comment.split("\n")) == [f"Note {i}" for i in range(len(marks))]
+    assert list(RubricMark.objects.order_by("line").values_list("answer", "marks")) == [
+        (row.pk, line_marks) for line_marks in lines
+    ]
 
 
 def test_migration_without_duplicates_changes_nothing(old_round, capsys, monkeypatch):

@@ -5,7 +5,8 @@ Copies made before this are deleted first. In each group of copies it keeps:
 - the oldest row with marks, or the oldest row if none has marks
 - the newest row with marks if the marks differ, as a second save is usually a correction
 
-Comments on section marks are never dropped: those on deleted rows are added to the kept row.
+Comments are never dropped: those on deleted rows are added to the kept row. If the kept answer
+has no rubric marks, it gets those of a deleted copy with the same total.
 It prints every group it changes, with ids only. Groups marked CHECK had different marks, so
 a senior should look at them.
 
@@ -48,11 +49,15 @@ def merge_copies(model, target, round_path):
         deleted = [row for row in rows if row.pk != kept.pk]
         check = len({row.marks for row in rows if row.marks is not None}) > 1
 
-        if hasattr(kept, "comment"):
-            comments = [row.comment for row in [kept, *deleted] if row.comment]
-            if comments:
-                kept.comment = "\n".join(dict.fromkeys(comments))
-                kept.save(update_fields=["comment"])
+        comments = [row.comment for row in [kept, *deleted] if row.comment]
+        if comments:
+            kept.comment = "\n".join(dict.fromkeys(comments))
+            kept.save(update_fields=["comment"])
+        if hasattr(kept, "rubric_marks") and not kept.rubric_marks.exists():
+            for row in deleted:
+                # Moves the lines of the first copy that has any. They only add up to the same total.
+                if row.marks == kept.marks and row.rubric_marks.update(answer=kept):
+                    break
         model.objects.filter(pk__in=[row.pk for row in deleted]).delete()
 
         deleted_rows = ", ".join(f"{row.pk} (marks {row.marks})" for row in deleted)

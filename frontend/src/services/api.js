@@ -13,7 +13,13 @@ import BackendClient from "../BackendClient";
 // Uses BackendClient (axios), so requests carry the session cookie and CSRF token like the rest of the app.
 async function backendQuery({ url, method = "get", data, params }) {
   try {
-    const response = await BackendClient.request({ url, method, data, params });
+    const response = await BackendClient.request({
+      url,
+      method,
+      data,
+      params,
+      withXSRFToken: true,
+    });
     return { data: response.data };
   } catch (error) {
     return {

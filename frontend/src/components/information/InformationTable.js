@@ -11,6 +11,27 @@ import {
   useUpdateRoundCandidateTimeMutation,
 } from "../../services/api";
 
+function parseTimeStart(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const match =
+    typeof value === "string" &&
+    value.match(/^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+  if (match) {
+    const [, day, month, year, hour, minute, second] = match;
+    return new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+    );
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 export default function InformationTable() {
   const seasonValue = useSelector((state) => state.season.value);
   const { data: informationData = [], isLoading } = useGetInformationQuery(
@@ -92,7 +113,8 @@ export default function InformationTable() {
       {
         field: "sendEmail",
         headerName: "Send Email",
-        flex: 10,
+        flex: 12,
+        minWidth: 160,
         display: "flex",
         renderCell: (params) => {
           const rowStatus = sendStatus[params.row.id];
@@ -136,9 +158,7 @@ export default function InformationTable() {
         email: data.student.email,
         conveyed: data.is_conveyed,
         studentID: data.student.id,
-        DateAndTime: data.round_info?.time_start
-          ? new Date(data.round_info.time_start)
-          : null,
+        DateAndTime: parseTimeStart(data.round_info?.time_start),
         roundInfoId: data.round_info?.id ?? null,
       })),
     [informationData],

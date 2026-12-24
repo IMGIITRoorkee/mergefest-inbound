@@ -8,12 +8,9 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
-import csv
-import codecs
 from rest_framework.response import Response
 from rest_framework import status
-import io
-import pandas
+from mainapp.candidate_csv import read_candidates
 from mainapp.marks import recalculate
 from mainapp.permissions import SeniorsChangeEveryoneReads, is_senior
 
@@ -51,37 +48,10 @@ class CandidiateViewSet(viewsets.ModelViewSet):
     def upload_data_through_file(self, request, *args, **kwargs):
         serializer = CSVFileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        csv_file = serializer.validated_data["csv_file"]
-        season_id = self.request.data["seasonId"]
-        csv_reader = pandas.read_csv(csv_file, keep_default_na=False)
-        candidate_list = []
-        for _, row in csv_reader.iterrows():
-            if row["CG"] == "":
-                row["CG"] = None
-            if row["email"] == "":
-                row["email"] = None
-            if row["branch"] == "":
-                row["branch"] = None
-            if row["mobile_no"] == "":
-                row["mobile_no"] = None
-            if row["enrollment_number"] == "":
-                row["enrollment_number"] = None
-
-            candidate_list.append(
-                Candidate(
-                    name=row["name"],
-                    email=row["email"],
-                    mobile_no=row["mobile_no"],
-                    branch=row["branch"],
-                    year=row["year"],
-                    CG=row["CG"],
-                    enrollment_number=row["enrollment_number"],
-                    season_id=season_id,
-                    candidate_from=row["candidate_from"],
-                    is_exterminated=False,
-                )
-            )
-        Candidate.objects.bulk_create(candidate_list)
+        season = serializer.validated_data["seasonId"]
+        # Reads and checks the whole file first, so a mistake in it means nothing is saved.
+        candidates = read_candidates(serializer.validated_data["csv_file"])
+        Candidate.objects.bulk_create(Candidate(season=season, **fields) for fields in candidates)
         return Response("candidates registered successfully")
 
     @action(methods=["POST"], detail=False, url_name="multiple_create/")

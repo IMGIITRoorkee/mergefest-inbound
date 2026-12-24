@@ -5,12 +5,13 @@ import {
   Button,
   ButtonBase,
   Card,
+  Divider,
   Link,
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
-import { radius, space } from "./tokens";
+import { messageWidth, radius, space } from "./tokens";
 
 function useTokens() {
   return useTheme().palette.tokens;
@@ -180,6 +181,31 @@ export function IconTile({ tone = "accent", children }) {
   );
 }
 
+// A key on the keyboard, for shortcut hints.
+export function Kbd({ children }) {
+  const t = useTokens();
+  return (
+    <Box
+      component="kbd"
+      sx={{
+        display: "inline-block",
+        minWidth: 24,
+        px: 0.75,
+        py: 0.25,
+        textAlign: "center",
+        typography: "caption",
+        color: t.ink2,
+        backgroundColor: t.surface,
+        border: `1px solid ${t.line}`,
+        borderBottomWidth: 2,
+        borderRadius: 1,
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 // Initials on a soft tint. The same name always gets the same tint, and every pair passes 4.5:1.
 // Red is left out: it means eliminated.
 const AVATAR_TONES = ["accent", "ok", "warn"];
@@ -337,5 +363,63 @@ export function SelectionBar({ count, note, actions, onClear }) {
         <CloseIcon fontSize="small" />
       </Button>
     </Box>
+  );
+}
+
+// Messages one person sent in a row, under one avatar, name and time. `own` puts them on the right.
+export function MessageGroup({ name, time, messages, own = false }) {
+  const t = useTokens();
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: own ? "row-reverse" : "row",
+        gap: 1.5,
+      }}
+    >
+      <InitialsAvatar name={name} />
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: own ? "flex-end" : "flex-start",
+          gap: 0.5,
+          minWidth: 0,
+          maxWidth: messageWidth,
+        }}
+      >
+        <Typography variant="body2" sx={{ color: t.ink3 }}>
+          <Box component="span" sx={{ color: t.ink, fontWeight: 500 }}>
+            {own ? "You" : name}
+          </Box>{" "}
+          {time}
+        </Typography>
+        {messages.map((message, index) => (
+          <Typography
+            key={index}
+            sx={{
+              maxWidth: "100%",
+              px: 1.5,
+              py: 1,
+              border: `1px solid ${t.line}`,
+              borderRadius: `${radius.card}px`,
+              backgroundColor: own ? t.ground : t.surface,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {message}
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+// A label in the middle of a line, e.g. the day above that day's messages.
+export function LabelledDivider({ children }) {
+  const t = useTokens();
+  return (
+    <Divider sx={{ color: t.ink3, typography: "body2" }}>{children}</Divider>
   );
 }

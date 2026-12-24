@@ -24,4 +24,6 @@ Inbound as IMG last used it in 2023, set up to run on a laptop for MergeFest 202
 - A new look to build the redesign on: colours, type and spacing as tokens in `frontend/src/design`, a MUI theme made from them with light and dark versions, the Inter font in place of Roboto, and building blocks for headers, cards, status chips, progress bars and the selection bar. `/kit` shows all of them, and `docs/design` has the target screens.
 - A new sidebar with a season picker, grouped links and your profile, and a bottom bar on phones. The theme switch moved into the profile menu.
 - A 4th year can hide names while a test round is marked. Markers see a random code for each candidate, and the API sends no name or candidate id with that round's marks.
+- A new Marking page: one question at a time, from the keyboard, with rubrics and comments. Two people can mark the same question and see where the other is. If both save the same answer, the second one chooses which mark to keep. Marks above a question's max are refused.
+- A new team chat: messages grouped by sender and day, your own on the right, and the box to write in always on screen. It stays at the newest message unless you've scrolled up, and then a "New messages" button takes you there. A message that can't be sent stays in the box.
 - Tests, CI, ruff, a contributing guide and docs.

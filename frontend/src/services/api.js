@@ -28,7 +28,7 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "User"],
+  tagTypes: ["Season", "User", "Question", "Answer"],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -54,8 +54,80 @@ export const api = createApi({
       query: () => ({ url: "users/" }),
       providesTags: ["User"],
     }),
+    getRounds: build.query({
+      query: (season) => ({ url: "rounds/", params: { season } }),
+    }),
+    getAssignedQuestions: build.query({
+      query: ({ season, username }) => ({
+        url: `questions/get_questions_by_asignee/${season}/${username}/`,
+      }),
+      providesTags: ["Question"],
+    }),
+    // Replaces the whole rubric: its lines have to add up to the question's max marks.
+    saveRubric: build.mutation({
+      query: ({ question, lines }) => ({
+        url: `questions/${question}/rubric/`,
+        method: "put",
+        data: lines,
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : ["Question", "Answer"],
+    }),
+    // Everyone's answers to one question, in the order they are marked. Blind rounds go by code, because row
+    // ids follow the candidate list.
+    getAnswers: build.query({
+      query: (question) => ({
+        url: `marks/get_status_by_question/${question}/`,
+      }),
+      transformResponse: ({ checked, unchecked }) =>
+        [...checked, ...unchecked].sort((a, b) =>
+          a.candidate_code
+            ? a.candidate_code.localeCompare(b.candidate_code)
+            : a.id - b.id,
+        ),
+      providesTags: ["Answer"],
+    }),
+    // On success, or a collision (409), puts the server's version into the list without refetching it.
+    saveAnswer: build.mutation({
+      query: ({ id, body }) => ({
+        url: `marks/${id}/`,
+        method: "patch",
+        data: body,
+      }),
+      async onQueryStarted({ question }, { dispatch, queryFulfilled }) {
+        let saved;
+        try {
+          saved = (await queryFulfilled).data;
+        } catch ({ error }) {
+          saved = error?.data?.saved;
+        }
+        if (saved) dispatch(putAnswer(question, saved));
+      },
+    }),
   }),
 });
+
+// Put a saved mark into the open list, unless the list already has a newer one.
+export function putAnswer(question, saved) {
+  return api.util.updateQueryData("getAnswers", question, (answers) => {
+    const answer = answers.find(({ id }) => id === saved.id);
+    if (!answer) return;
+    if (
+      answer.marked_at &&
+      new Date(saved.marked_at) < new Date(answer.marked_at)
+    )
+      return;
+    for (const field of [
+      "marks",
+      "comment",
+      "rubric_marks",
+      "marked_by",
+      "marked_at",
+    ]) {
+      answer[field] = saved[field];
+    }
+  });
+}
 
 export const {
   useGetSeasonsQuery,
@@ -63,4 +135,9 @@ export const {
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
   useGetUsersQuery,
+  useGetRoundsQuery,
+  useGetAssignedQuestionsQuery,
+  useSaveRubricMutation,
+  useGetAnswersQuery,
+  useSaveAnswerMutation,
 } = api;

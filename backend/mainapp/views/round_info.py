@@ -1,16 +1,15 @@
 from collections import defaultdict
 
+from django.db import transaction
 from django.db.models import Case, F, Q, Value, When
 from rest_framework import viewsets
 from mainapp.models import Round_Info
 from mainapp.models import Sectional_Marks
 from mainapp.models import Question_Status
-from mainapp.models import Candidate
 from mainapp.serializers.round_info import RoundInfoSerializer
 from mainapp.serializers.round_info import RoundInfoDefaultSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksSerializer
 from mainapp.serializers.sectional_marks import SectionalMarksDefaultSerializer
-from mainapp.serializers import CandidateDefaultSerializer
 from mainapp.permissions import MarksPermission, SeniorsChangeEveryoneReads
 from mainapp.permissions import blind_rounds, can_see_marks, is_blind
 from mainapp.models import Round
@@ -29,6 +28,7 @@ import math
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from mainapp.marks import create_empty_marks, recalculate
+from mainapp.round_grid import round_grid
 from mainapp.blind import check_names_are_shown
 
 
@@ -61,36 +61,33 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         serializer = Serializer(filtered_objects)
         return Response(serializer.data)
 
-    def create(self, request, format=None):
-        serializer = RoundInfoDefaultSerializer(data=request.data)
-        student = Candidate.objects.get(pk=request.data["student"])
-        studentSerializer = CandidateDefaultSerializer(student)
-        if studentSerializer.data["is_exterminated"]:
-            return Response("the student is exterminated")
-        else:
-            if serializer.is_valid():
-                check_names_are_shown([serializer.validated_data])
-                serializer.save()
-                create_empty_marks(request.data["student"], request.data["round"])
-                recalculate(request.data["round"])
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            errors = serializer.errors
+            if "detail" in errors:
+                errors = {"detail": errors["detail"][0]}
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+        check_names_are_shown([serializer.validated_data])
+        instance = serializer.save()
+        create_empty_marks(instance.student_id, instance.round_id)
+        recalculate(instance.round_id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(methods=["POST"], detail=False, url_name="multiple_create/")
+    @transaction.atomic
     def multiple_create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data, many=True)
-        if serializer.is_valid():
-            check_names_are_shown(serializer.validated_data)
-        try:
-            serializer.is_valid(raise_exception=True)
-            self.perform_create(serializer)
-            for data in request.data:
-                create_empty_marks(data["student"], data["round"])
-            for round_id in {data["round"] for data in request.data}:
-                recalculate(round_id)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        except:
-            return Response(status.HTTP_400_BAD_REQUEST)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        check_names_are_shown(serializer.validated_data)
+        self.perform_create(serializer)
+        for instance in serializer.instance:
+            create_empty_marks(instance.student_id, instance.round_id)
+        for round_id in {instance.round_id for instance in serializer.instance}:
+            recalculate(round_id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def rows_with_visible_marks(self, round_id):
         """The round's rows, or none if the user can't see this season's marks (the table is then empty)."""
@@ -106,11 +103,27 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
     )
     def get_marks_by_round(self, request, round_id):
         filter_field = request.query_params.get("filter-field")
+        if request.query_params.get("summary") == "1":
+            rnd = get_object_or_404(Round.objects.select_related("season"), pk=round_id)
+            if not can_see_marks(request.user, rnd.season):
+                return Response({"rows": []})
+            try:
+                percent = int(request.query_params.get("percent", 100))
+            except ValueError:
+                percent = -1
+            if not 0 <= percent <= 100:
+                return Response({"detail": "Use a whole percentage from 0 to 100."}, status=400)
+            limit = math.floor(percent * rnd.round_info.count() / 100)
+            grid = round_grid(rnd, filter_field or "total_marks", percent, limit)
+            if grid is None:
+                return Response({"detail": "Unknown shortlist field."}, status=400)
+            return Response(grid)
+
         percent = int(request.query_params.get("percent"))
         rows = self.rows_with_visible_marks(round_id).order_by("student")
         limit = math.floor(percent * rows.count() / 100)
         if filter_field == "total_marks":
-            rows = rows.order_by("-_marks_obtained")[:limit]
+            rows = rows.order_by(F("_marks_obtained").desc(nulls_last=True), "pk")[:limit]
 
         candidates = list(
             rows.values(
@@ -137,13 +150,14 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             if name == filter_field:
                 matching_sections.add(section)
 
-        # Keep the database's ordering of ties and NULLs. Rank all marks in each
-        # matching section, even if multiple sections have the same name.
+        # Rank all marks in each matching section, even when sections share a name.
         selected = set()
         if matching_sections:
             top = Q()
             for section in matching_sections:
-                ranked = Sectional_Marks.objects.filter(section_id=section).order_by("-marks")
+                ranked = Sectional_Marks.objects.filter(section_id=section).order_by(
+                    F("marks").desc(nulls_last=True), "pk"
+                )
                 top |= Q(pk__in=ranked.values("pk")[:limit])
             selected = set(Sectional_Marks.objects.filter(top).values_list("pk", flat=True))
 
@@ -224,16 +238,15 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
             )
         serializer = RoundInfoDefaultSerializer(object, data=request.data, partial=True)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            return Response("wrong parameters")
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)(
             "Panel", {"type": "echo_message", "message": "Comment Changed"}
         )
         return Response(serializer.data)
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         round_info_serializer = RoundInfoDefaultSerializer(instance)
@@ -248,4 +261,4 @@ class RoundInfoViewSet(viewsets.ModelViewSet):
         instance.delete()
         recalculate(round_id)
 
-        return Response(data="successfully deleted")
+        return Response(status=status.HTTP_204_NO_CONTENT)

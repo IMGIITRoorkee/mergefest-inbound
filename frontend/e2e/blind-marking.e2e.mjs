@@ -20,10 +20,10 @@ test("a 4th year marks the written test without names, then shows them", async (
     await expect(page.getByRole("columnheader", { name: "Code" })).toBeVisible();
     await expect(page.getByRole("gridcell", { name: /^T-\d+$/ }).first()).toBeVisible();
     await expect(page.getByText("Jatin Menon")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Move", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
 
     // Marks typed into the grid are saved without knowing whose they are.
-    const cell = page.getByRole("row").nth(2).locator('[data-field]:not([data-field="total_marks"])').last();
+    const cell = page.getByRole("row").nth(2).locator('[data-field^="q"]').first();
     const shown = await cell.textContent();
     const before = shown === "" ? null : Number(shown);
     const saved = page.waitForResponse(

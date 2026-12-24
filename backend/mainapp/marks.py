@@ -20,6 +20,9 @@ def z_scores(marks):
 @transaction.atomic
 def recalculate(round_id):
     """Recompute one round's totals and z-scores in a few queries, whatever its size."""
+    # Lock the round's totals first, so of two marks saved at once, the later one counts both.
+    infos = list(Round_Info.objects.select_for_update().filter(round=round_id).order_by("pk"))
+
     section_totals = {}
     answers = Question_Status.objects.filter(question__section__round=round_id)
     for student, section, marks in answers.values_list("student", "question__section", "marks"):
@@ -45,7 +48,6 @@ def recalculate(round_id):
     for row in section_rows:
         if row.marks is not None:
             round_totals[row.student_id] = round_totals.get(row.student_id, 0) + row.marks
-    infos = list(Round_Info.objects.filter(round=round_id))
     for info in infos:
         info._marks_obtained = round_totals.get(info.student_id)
     round_z = z_scores({info.pk: info._marks_obtained for info in infos})

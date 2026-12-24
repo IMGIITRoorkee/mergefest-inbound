@@ -2,9 +2,10 @@ import json
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from mainapp.serializers import ChatsDefaultSerializer
 from asgiref.sync import sync_to_async
-import datetime
 from channels.db import database_sync_to_async
-from mainapp.models import User
+from django.utils import timezone
+from mainapp.models import Question, User
+from mainapp.permissions import can_see_marks
 from mainapp.serializers import UserNameSerializer
 
 
@@ -80,7 +81,8 @@ class AsyncChatUser(LoggedInConsumer):
         await self.send_json({"data": message})
 
     async def receive_json(self, data, **kwargs):
-        data["time"] = datetime.datetime.now()
+        # With its time zone, as the API sends it, so the page shows the same time after a reload.
+        data["time"] = timezone.now().isoformat()
         # The sender is whoever is logged in, never what the client says.
         data["sender"] = self.scope["user"].pk
         await return_validated_serializer(data)
@@ -127,3 +129,56 @@ class AsyncIMGPanelUser(LoggedInConsumer):
     async def disconnect(self, code):
         await self.channel_layer.group_discard(group="Panel", channel=self.channel_name)
         await super().disconnect(code)
+
+
+def marking_group(question_id):
+    return f"marking_{int(question_id)}"
+
+
+@database_sync_to_async
+def can_mark(user, question_id):
+    question = Question.objects.select_related("section__round__season").filter(pk=question_id).first()
+    return question is not None and can_see_marks(user, question.section.round.season)
+
+
+class MarkingConsumer(LoggedInConsumer):
+    """Who is marking which answer of one question, and each mark as it's saved.
+
+    The server keeps no list of who is where. Markers repeat it every few seconds and are forgotten when they
+    stop, so nobody can leave an answer locked. Messages name the mark row, never the candidate.
+    """
+
+    group = None
+
+    async def connect(self):
+        question_id = self.scope["url_route"]["kwargs"]["question_id"]
+        if not self.is_logged_in() or not await can_mark(self.scope["user"], question_id):
+            await self.close()
+            return
+        self.group = marking_group(question_id)
+        await self.channel_layer.group_add(self.group, self.channel_name)
+        await self.accept()
+        # Asks everyone already here to say where they are.
+        await self.tell_everyone({"kind": "joined"})
+
+    async def receive_json(self, content, **kwargs):
+        answer = content.get("answer") if isinstance(content, dict) else None
+        await self.say_where(answer if type(answer) is int else None)
+
+    async def disconnect(self, code):
+        if self.group:
+            await self.channel_layer.group_discard(self.group, self.channel_name)
+            await self.say_where(None)
+        await super().disconnect(code)
+
+    async def say_where(self, answer):
+        # The marker is whoever is logged in, never what the client says.
+        user = self.scope["user"]
+        marker = {"username": user.username, "name": user.name}
+        await self.tell_everyone({"kind": "marking", "answer": answer, "marker": marker})
+
+    async def tell_everyone(self, event):
+        await self.channel_layer.group_send(self.group, {"type": "marking_event", "event": event})
+
+    async def marking_event(self, message):
+        await self.send_json({"data": message["event"]})

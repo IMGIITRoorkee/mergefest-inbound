@@ -11,6 +11,9 @@ import Shell from "../components/Template";
 import {
   IconTile,
   InitialsAvatar,
+  Kbd,
+  LabelledDivider,
+  MessageGroup,
   NotMarked,
   PageHeader,
   ProgressRow,
@@ -187,6 +190,12 @@ export default function Kit() {
           </Box>
         </Section>
 
+        <Section title="Keyboard hints">
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <Kbd>Enter</Kbd> save <Kbd>J</Kbd> <Kbd>K</Kbd> move
+          </Box>
+        </Section>
+
         <Section title="Cards">
           <Box
             sx={{
@@ -251,6 +260,41 @@ export default function Kit() {
               <ProgressRow label="Round 2 · Interview" value={16} max={30} />
             </SectionCard>
           </Box>
+        </Section>
+
+        <Section title="Messages">
+          <Card sx={{ p: 2.5, display: "grid", gap: 2.5 }}>
+            <LabelledDivider>Yesterday</LabelledDivider>
+            <MessageGroup
+              name="Meera Iyer"
+              time="5:41 pm"
+              messages={["LHC 101 is free."]}
+            />
+            <MessageGroup
+              own
+              name="Aarav Sharma"
+              time="5:44 pm"
+              messages={["Sending Gauri over."]}
+            />
+            <LabelledDivider>Today</LabelledDivider>
+            <MessageGroup
+              name="Kabir Singh"
+              time="10:02 am"
+              messages={[
+                "Several in a row share one avatar, name and time.",
+                "A long message wraps before its lines get hard to read, however wide the screen is. On a phone, the bubble leaves some room on the other side.",
+              ]}
+            />
+            <MessageGroup
+              own
+              name="Aarav Sharma"
+              time="10:05 am"
+              messages={[
+                "Your own are on the right.",
+                "They wrap at the same width, and they are neutral: the accent is only for actions, links, focus and the page you're on.",
+              ]}
+            />
+          </Card>
         </Section>
 
         <Section title="Selection bar">

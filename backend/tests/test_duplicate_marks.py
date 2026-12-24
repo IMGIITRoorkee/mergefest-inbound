@@ -1,8 +1,11 @@
 """Issue #66: a candidate has one row of marks per question and per section, so no answer counts twice."""
 
+from datetime import timedelta
+
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 from rest_framework.validators import UniqueTogetherValidator
 
 from mainapp.models import Candidate, Question_Status, Round_Info, RubricMark, Sectional_Marks
@@ -240,6 +243,93 @@ def test_migration_keeps_rubric_marks_and_comments(old_round, marks, rubric_on, 
     assert list(RubricMark.objects.order_by("line").values_list("answer", "marks")) == [
         (row.pk, line_marks) for line_marks in lines
     ]
+
+
+def test_migration_keeps_a_rubric_mark_over_a_later_stray_post(old_round, capsys):
+    """A POST adds a copy with 0 marks, then a senior marks the original with the rubric."""
+    get, rnd, written, _, student = old_round
+    question = get("Question").objects.create(section=written, question_text="?", max_marks=10)
+    senior = get("User").objects.create(username="test-senior")
+    marked_at = timezone.now()
+    answers = get("Question_Status").objects
+    original = answers.create(
+        question=question, student=student, marks=10, marked_by=senior, marked_at=marked_at
+    )
+    for marks in [4, 3, 3]:
+        line = get("RubricLine").objects.create(question=question, text="?", max_marks=marks)
+        get("RubricMark").objects.create(line=line, answer=original, marks=marks)
+    stray = answers.create(question=question, student=student, marks=0)
+    capsys.readouterr()
+
+    migrate(AFTER)
+
+    row = Question_Status.objects.get(question=question.pk, student=student.pk)
+    assert (row.pk, row.marks) == (original.pk, 10)
+    assert (row.marked_by_id, row.marked_at) == (senior.pk, marked_at)
+    assert list(row.rubric_marks.order_by("line").values_list("marks", flat=True)) == [4, 3, 3]
+    assert Round_Info.objects.get(round=rnd.pk)._marks_obtained == 10
+    output = capsys.readouterr().out
+    assert "CHECK" in output
+    assert f"kept {original.pk} (marks 10), deleted {stray.pk} (marks 0)" in output
+
+
+@pytest.mark.parametrize(
+    "marks,minutes,kept,marked_by",
+    [
+        ([10, 0], [1, 2], 1, 1),
+        ([10, 0], [2, 1], 0, 0),
+        ([4, 4], [None, 1], 1, 1),
+        ([7, None], [None, 1], 0, 1),
+        ([7, None], [1, 2], 0, 0),
+        ([None, None], [None, 1], 1, 1),
+    ],
+    ids=[
+        "last marked is the newer copy",
+        "last marked is the older copy",
+        "same marks",
+        "a comment on an empty copy doesn't lose the mark",
+        "kept copy has its own marker",
+        "no marks",
+    ],
+)
+def test_migration_keeps_the_answer_marked_last(old_round, marks, minutes, kept, marked_by):
+    get, _, written, _, student = old_round
+    question = get("Question").objects.create(section=written, question_text="?", max_marks=10)
+    seniors = [get("User").objects.create(username=f"test-senior-{i}") for i in range(2)]
+    start = timezone.now()
+    times = [None if m is None else start + timedelta(minutes=m) for m in minutes]
+    rows = [
+        get("Question_Status").objects.create(
+            question=question, student=student, marks=m, marked_at=time, marked_by=senior if time else None
+        )
+        for m, time, senior in zip(marks, times, seniors)
+    ]
+
+    migrate(AFTER)
+
+    row = Question_Status.objects.get(question=question.pk, student=student.pk)
+    assert (row.pk, row.marks) == (rows[kept].pk, marks[kept])
+    assert (row.marked_by_id, row.marked_at) == (seniors[marked_by].pk, times[marked_by])
+
+
+def test_migration_prints_the_rubric_marks_it_deletes(old_round, capsys):
+    get, _, written, _, student = old_round
+    question = get("Question").objects.create(section=written, question_text="?", max_marks=10)
+    answers = get("Question_Status").objects
+    old = answers.create(question=question, student=student, marks=4)
+    answers.create(question=question, student=student, marks=6)
+    lines = [
+        get("RubricLine").objects.create(question=question, text="Secret", max_marks=5) for _ in range(2)
+    ]
+    for line, marks in zip(lines, [3, 1]):
+        get("RubricMark").objects.create(line=line, answer=old, marks=marks)
+    capsys.readouterr()
+
+    migrate(AFTER)
+
+    output = capsys.readouterr().out
+    assert f"deleted {old.pk} (marks 4, rubric line {lines[0].pk}: 3, rubric line {lines[1].pk}: 1)" in output
+    assert "Secret" not in output
 
 
 def test_migration_without_duplicates_changes_nothing(old_round, capsys, monkeypatch):

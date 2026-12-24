@@ -92,7 +92,7 @@ def remove_duplicates(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("mainapp", "0033_blind_marking"),
+        ("mainapp", "0034_rubric_and_marked_by"),
     ]
 
     operations = [

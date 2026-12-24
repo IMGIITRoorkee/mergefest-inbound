@@ -7,8 +7,8 @@ from rest_framework.validators import UniqueTogetherValidator
 
 from mainapp.models import Candidate, Question_Status, Round_Info, Sectional_Marks
 
-BEFORE = ("mainapp", "0033_blind_marking")
-AFTER = ("mainapp", "0034_unique_marks")
+BEFORE = ("mainapp", "0034_rubric_and_marked_by")
+AFTER = ("mainapp", "0035_unique_marks")
 
 
 @pytest.fixture(params=["question", "section"])

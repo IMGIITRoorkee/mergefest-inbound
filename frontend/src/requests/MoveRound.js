@@ -1,6 +1,4 @@
 import BackendClient from "../BackendClient";
-import store from "../store";
-import { api } from "../services/api";
 
 export default async function moveRound(rid, sid, studentData, roundName) {
   const postData = [];
@@ -46,5 +44,4 @@ export default async function moveRound(rid, sid, studentData, roundName) {
     })),
     config,
   );
-  store.dispatch(api.util.invalidateTags(["Information"]));
 }

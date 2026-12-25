@@ -9,6 +9,7 @@ import {
   setMarksData,
 } from "../../features/panelModalSlice";
 import {
+  Alert,
   Modal,
   Box,
   MenuItem,
@@ -19,6 +20,7 @@ import {
 } from "@mui/material";
 import { useForm, Controller } from "react-hook-form";
 import BackendClient from "../../BackendClient";
+import roundCandidateError from "../../requests/roundCandidateError";
 import { useState } from "react";
 import { DataGrid } from "@mui/x-data-grid";
 import themes from "../../theme";
@@ -36,7 +38,9 @@ export default function PanelModal() {
   const theme = useSelector((state) => state.theme.theme);
   const panel = useSelector((state) => state.panelModal.panel);
   const dispatch = useDispatch();
+  const [commentError, setCommentError] = useState("");
   const handleClose = () => {
+    setCommentError("");
     dispatch(setOpen(false));
   };
   const onSubmit = async (data) => {
@@ -125,21 +129,17 @@ export default function PanelModal() {
   }
 
   const onCommentSubmit = async (data) => {
-    const roundInfo = await BackendClient.get(
-      "round_candidates/?round=" + round + "&student=" + student,
-    ).then((res) => {
-      return res.data;
-    });
-    for (let x in roundInfo) {
-      let rmks = " ";
-      if (roundInfo[x].remarks != null) {
-        rmks = roundInfo[x].remarks + " , " + data.message;
-      } else {
-        rmks = data.message;
-      }
-      BackendClient.patch("round_candidates/" + roundInfo[x].id + "/", {
-        remarks: rmks,
+    setCommentError("");
+    try {
+      const { data: roundInfo } = await BackendClient.get("round_candidates/", {
+        params: { round, student },
       });
+      for (const row of roundInfo) {
+        const remarks = row.remarks == null ? data.message : row.remarks + " , " + data.message;
+        await BackendClient.patch(`round_candidates/${row.id}/`, { remarks });
+      }
+    } catch (e) {
+      setCommentError(roundCandidateError(e, "Could not save the comment."));
     }
   };
   const handleClick = (event) => {
@@ -383,6 +383,11 @@ export default function PanelModal() {
         </Box>
         <Box>
           <form onSubmit={handleCommentSubmit(onCommentSubmit)}>
+            {commentError && (
+              <Alert severity="error" onClose={() => setCommentError("")}>
+                {commentError}
+              </Alert>
+            )}
             <Controller
               name="message"
               control={control2}

@@ -56,6 +56,9 @@ export const radius = { card: 12, control: 8 };
 
 export const sidebarWidth = 248;
 
+// Chat messages: short enough lines to read on a wide screen, and room beside them on a phone.
+export const messageWidth = "min(80%, 60ch)";
+
 // Fixed widths keep the checkbox and candidate aligned while marks scroll.
 export const marksGrid = {
   checkbox: 44,

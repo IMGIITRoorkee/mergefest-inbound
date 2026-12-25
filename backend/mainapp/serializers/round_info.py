@@ -36,12 +36,30 @@ class RoundInfoSerializer(serializers.ModelSerializer):
         return data
 
 
+class RoundInfoListSerializer(serializers.ListSerializer):
+    def validate(self, rows):
+        pairs = {(row["student"].pk, row["round"].pk) for row in rows}
+        if len(pairs) != len(rows):
+            raise serializers.ValidationError(
+                "A candidate can only be added to the same round once per request."
+            )
+        return rows
+
+
 class RoundInfoDefaultSerializer(serializers.ModelSerializer):
     class Meta:
         model = Round_Info
         exclude = ["blind_code"]
         # mainapp.marks.recalculate works these out.
         read_only_fields = MARKS_FIELDS
+        list_serializer_class = RoundInfoListSerializer
+
+    def validate(self, attrs):
+        if self.instance is None and attrs["student"].is_exterminated:
+            raise serializers.ValidationError(
+                {"detail": "An eliminated candidate cannot be added to a round."}
+            )
+        return attrs
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

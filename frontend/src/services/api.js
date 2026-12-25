@@ -13,13 +13,7 @@ import BackendClient from "../BackendClient";
 // Uses BackendClient (axios), so requests carry the session cookie and CSRF token like the rest of the app.
 async function backendQuery({ url, method = "get", data, params }) {
   try {
-    const response = await BackendClient.request({
-      url,
-      method,
-      data,
-      params,
-      withXSRFToken: true,
-    });
+    const response = await BackendClient.request({ url, method, data, params });
     return { data: response.data };
   } catch (error) {
     return {
@@ -34,7 +28,7 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "Question", "Answer", "Information"],
+  tagTypes: ["Season", "User", "Question", "Answer", "Information"],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -55,6 +49,10 @@ export const api = createApi({
     deleteSeason: build.mutation({
       query: (id) => ({ url: `seasons/${id}/`, method: "delete" }),
       invalidatesTags: ["Season"],
+    }),
+    getUsers: build.query({
+      query: () => ({ url: "users/" }),
+      providesTags: ["User"],
     }),
     getInformation: build.query({
       query: (seasonId) => ({ url: "info/", params: { season: seasonId } }),
@@ -159,6 +157,7 @@ export const {
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
+  useGetUsersQuery,
   useGetInformationQuery,
   useUpdateInformationMutation,
   useSendInformationEmailMutation,

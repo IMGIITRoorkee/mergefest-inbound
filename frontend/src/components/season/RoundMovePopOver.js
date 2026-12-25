@@ -6,6 +6,7 @@ import { Alert, List, ListItem, ListItemButton, Snackbar } from "@mui/material";
 import moveRound from "../../requests/MoveRound";
 import BackendClient from "../../BackendClient";
 import { api } from "../../services/api";
+import roundCandidateError from "../../requests/roundCandidateError";
 
 export default function RoundMovePopover(props) {
   const dispatch = useDispatch();
@@ -18,8 +19,8 @@ export default function RoundMovePopover(props) {
   );
 
   const [error, setError] = React.useState("");
-  const showError = (e) =>
-    setError(e.response?.data?.detail || "Could not move the candidates.");
+  const showBulkError = (e) =>
+    setError(roundCandidateError(e, "Could not move the candidates."));
 
   const handleClose = () => {
     dispatch(setAnchorEl(null));
@@ -58,7 +59,6 @@ export default function RoundMovePopover(props) {
                       BackendClient.post("round_candidates/", {
                         round: data.id,
                         student: student_id,
-                        _marks_obtained: 0,
                         panel: panel_id,
                       })
                         .then((res) => {
@@ -69,19 +69,35 @@ export default function RoundMovePopover(props) {
                             is_conveyed: false,
                             season: seasonid,
                             round_info: res.data.id,
-                          });
+                          })
+                            .then(() => {
+                              dispatch(
+                                api.util.invalidateTags(["Information"]),
+                              );
+                            })
+                            .catch((e) => {
+                              setError(
+                                roundCandidateError(
+                                  e,
+                                  "The candidate moved, but the call-list entry could not be created.",
+                                ),
+                              );
+                            });
                         })
+                        .catch((e) => {
+                          setError(
+                            roundCandidateError(
+                              e,
+                              "Could not move the candidate.",
+                            ),
+                          );
+                        });
+                    } else {
+                      moveRound(data.id, seasonid, selectedRows, data.name)
                         .then(() => {
                           dispatch(api.util.invalidateTags(["Information"]));
                         })
-                        .catch(showError);
-                    } else {
-                      moveRound(
-                        data.id,
-                        seasonid,
-                        selectedRows,
-                        data.name,
-                      ).catch(showError);
+                        .catch(showBulkError);
                     }
                     handleClose();
                   }}

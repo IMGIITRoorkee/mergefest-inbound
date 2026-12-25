@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import {
   Box,
   Button,
@@ -14,6 +15,7 @@ import { SelectionBar } from "../../design/components";
 import { type } from "../../design/tokens";
 import BackendClient from "../../BackendClient";
 import moveRound from "../../requests/MoveRound";
+import { api } from "../../services/api";
 
 // Rows have a code instead of an id while names are hidden.
 export const rowId = (row) => row.candidate_code ?? row.id;
@@ -84,6 +86,7 @@ export function RoundActions({
   onRefresh,
   onError,
 }) {
+  const dispatch = useDispatch();
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const [confirm, setConfirm] = useState("");
@@ -98,6 +101,7 @@ export function RoundActions({
     try {
       if (action === "move") {
         await moveRound(next.id, season, eligible, next.name);
+        dispatch(api.util.invalidateTags(["Information"]));
       } else {
         await Promise.all(
           selected.map((row) =>

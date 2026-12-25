@@ -28,7 +28,18 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "User", "Question", "Answer"],
+  tagTypes: [
+    "Season",
+    "User",
+    "Question",
+    "Answer",
+    "Panel",
+    "Round",
+    "RoundCandidate",
+    "Candidate",
+    "SectionalMark",
+    "PanelChat",
+  ],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -56,6 +67,7 @@ export const api = createApi({
     }),
     getRounds: build.query({
       query: (season) => ({ url: "rounds/", params: { season } }),
+      providesTags: ["Round"],
     }),
     getAssignedQuestions: build.query({
       query: ({ season, username }) => ({
@@ -104,6 +116,74 @@ export const api = createApi({
         if (saved) dispatch(putAnswer(question, saved));
       },
     }),
+    // Panel room endpoints
+    getPanel: build.query({
+      query: (id) => ({ url: `panels/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Panel", id }],
+    }),
+    getRound: build.query({
+      query: (id) => ({ url: `rounds/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Round", id }],
+    }),
+    getRoundCandidates: build.query({
+      query: ({ round, student } = {}) => ({
+        url: "round_candidates/",
+        params: {
+          ...(round != null ? { round } : {}),
+          ...(student != null ? { student } : {}),
+        },
+      }),
+      providesTags: ["RoundCandidate"],
+    }),
+    getCandidate: build.query({
+      query: (id) => ({ url: `candidates/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Candidate", id }],
+    }),
+    getSectionalMarks: build.query({
+      query: ({ round, student }) => ({
+        url: "sectional_marks/",
+        params: { section__round: round, student },
+      }),
+      providesTags: ["SectionalMark"],
+    }),
+    getPanelChats: build.query({
+      query: (panelId) => ({ url: "chats/", params: { panel: panelId } }),
+      providesTags: (result, error, panelId) => [{ type: "PanelChat", id: panelId }],
+    }),
+    updatePanel: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `panels/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "Panel", id }],
+    }),
+    endInterview: build.mutation({
+      query: (id) => ({
+        url: `panels/${id}/end_interview/`,
+        method: "post",
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Panel", id },
+        "RoundCandidate",
+      ],
+    }),
+    updateRoundCandidate: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["RoundCandidate"],
+    }),
+    updateSectionalMark: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `sectional_marks/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["SectionalMark", "RoundCandidate"],
+    }),
   }),
 });
 
@@ -140,4 +220,14 @@ export const {
   useSaveRubricMutation,
   useGetAnswersQuery,
   useSaveAnswerMutation,
+  useGetPanelQuery,
+  useGetRoundQuery,
+  useGetRoundCandidatesQuery,
+  useGetCandidateQuery,
+  useGetSectionalMarksQuery,
+  useGetPanelChatsQuery,
+  useUpdatePanelMutation,
+  useEndInterviewMutation,
+  useUpdateRoundCandidateMutation,
+  useUpdateSectionalMarkMutation,
 } = api;

@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Modal,
   Typography,
@@ -9,42 +10,59 @@ import {
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
-import BackendClient from "../../BackendClient";
 import {
   setStudent,
   setRound,
-  setStudentData,
-  setRoundData,
-  setSectionData,
-  setMarksData,
+  resetTimer,
 } from "../../features/panelModalSlice";
-import { useCallback, useEffect, useState } from "react";
-import getRoundList from "../../requests/getRoundList";
-import { resetTimer } from "../../features/panelModalSlice";
+import { useEffect, useState } from "react";
 import useSocket from "../../hooks/useSocket";
 import { channels, readPanelEvent } from "../../hooks/socketEvents";
+import {
+  api,
+  useGetPanelQuery,
+  useGetRoundCandidatesQuery,
+  useGetRoundsQuery,
+  useUpdatePanelMutation,
+} from "../../services/api";
 
 export default function BeginPanelModal(props) {
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.theme.theme);
-  const rounds = useSelector((state) => state.roundTab.roundData);
-  const [studentList, changeStudentList] = useState([]);
-  useEffect(() => {
-    getRoundList()(dispatch, props.season_id);
-  }, [dispatch, props.season_id]);
+  const { data: rounds = [] } = useGetRoundsQuery(props.season_id, {
+    skip: !props.season_id,
+  });
+  const { data: panelData } = useGetPanelQuery(props.id, { skip: !props.id });
+  const [updatePanel] = useUpdatePanelMutation();
+  const [error, setError] = useState("");
+
   const {
     control,
     handleSubmit,
     setValue,
     reset,
+    watch,
     formState: { isSubmitting },
   } = useForm({ defaultValues: { student: "", round: "" } });
+
+  const selectedRound = watch("round");
+  const activeRoundId = selectedRound || panelData?.current_round?.id;
+  const { data: roundCandidates = [] } = useGetRoundCandidatesQuery(
+    { round: activeRoundId },
+    { skip: !activeRoundId },
+  );
+  const studentList = roundCandidates.map((row) => row.student);
 
   // Only follow panel assignments while choosing the next interview.
   useSocket(props.open && !isSubmitting ? channels.panels : null, (data) => {
     const event = readPanelEvent(data);
     if (event.kind === "panel" && String(event.panel) === String(props.id)) {
-      loadAssignment();
+      dispatch(
+        api.util.invalidateTags([
+          { type: "Panel", id: props.id },
+          "RoundCandidate",
+        ]),
+      );
     }
   });
   const handleClose = () => {
@@ -52,64 +70,36 @@ export default function BeginPanelModal(props) {
   };
   const onSubmit = async (data) => {
     if (!data.student || !data.round) return;
+    setError("");
     const current_date = new Date();
+    try {
+      await updatePanel({
+        id: props.id,
+        current_student: data.student,
+        start_time: current_date,
+        current_round: data.round,
+      }).unwrap();
+    } catch (err) {
+      setError(
+        err?.data?.detail || "Could not start the interview. Please try again.",
+      );
+      return;
+    }
     dispatch(setStudent(data.student));
     dispatch(setRound(data.round));
-    let StudentData = await BackendClient.get(
-      "candidates/" + data.student + "/",
-    ).then((res) => {
-      return res.data;
-    });
-    dispatch(setStudentData(StudentData));
-    let RoundData = await BackendClient.get(
-      "round_candidates/?student=" + data.student,
-    ).then((res) => {
-      return res.data;
-    });
-    dispatch(setRoundData(RoundData));
-    let sectionData = await BackendClient.get(
-      "sectional_marks/?section__round=" +
-        data.round +
-        "&student=" +
-        data.student,
-    ).then((res) => {
-      return res.data;
-    });
-    dispatch(setSectionData(sectionData));
-    let marksData = await BackendClient.get(
-      "round_candidates/get_projects_by_round/" + data.round + "/",
-    ).then((res) => {
-      return res.data;
-    });
-    dispatch(setMarksData(marksData));
-    await BackendClient.patch(
-      "panels/" + props.id + "/",
-      { current_student: data.student, start_time: current_date, current_round: data.round },
-      { withXSRFToken: true },
-    );
     reset();
-    changeStudentList([]);
     handleClose();
     dispatch(resetTimer());
   };
-  const loadAssignment = useCallback(async () => {
-    const { data } = await BackendClient.get(`panels/${props.id}/`);
-    if (!data.current_round || !data.current_student) {
-      reset();
-      changeStudentList([]);
-      return;
-    }
-    const candidates = await BackendClient.get(
-      `round_candidates/?round=${data.current_round.id}`,
-    );
-    changeStudentList(candidates.data.map((row) => row.student));
-    setValue("round", data.current_round.id);
-    setValue("student", data.current_student.id);
-  }, [props.id, reset, setValue]);
 
   useEffect(() => {
-    loadAssignment();
-  }, [loadAssignment]);
+    if (!panelData?.current_round || !panelData?.current_student) {
+      reset();
+      return;
+    }
+    setValue("round", panelData.current_round.id);
+    setValue("student", panelData.current_student.id);
+  }, [panelData, reset, setValue]);
   return (
     <Modal open={props.open} onClose={handleClose}>
       <Box
@@ -129,6 +119,11 @@ export default function BeginPanelModal(props) {
         </Typography>
         <Box>
           <form onSubmit={handleSubmit(onSubmit)}>
+            {error && (
+              <Alert severity="error" onClose={() => setError("")}>
+                {error}
+              </Alert>
+            )}
             <Controller
               name="round"
               control={control}
@@ -147,18 +142,9 @@ export default function BeginPanelModal(props) {
                       width: "20rem",
                       margin: "1.5rem",
                     }}
-                    onChange={async (event) => {
+                    onChange={(event) => {
                       field.onChange(event);
-                      let data = await BackendClient.get(
-                        "round_candidates/?round=" + event.target.value,
-                      ).then((res) => {
-                        return res.data;
-                      });
-                      let List = [];
-                      for (let x in data) {
-                        List.push(data[x].student);
-                      }
-                      changeStudentList(List);
+                      setValue("student", "");
                     }}
                     slotProps={{
                       input: {

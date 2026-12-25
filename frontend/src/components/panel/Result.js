@@ -3,15 +3,23 @@ import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
-import BackendClient from "../../BackendClient";
 import roundCandidateError from "../../requests/roundCandidateError";
 import RoundMovePopover from "../season/RoundMovePopOver";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
+import {
+  useGetRoundCandidatesQuery,
+  useUpdateRoundCandidateMutation,
+} from "../../services/api";
 
 export default function Result(props) {
   const round = useSelector((state) => state.panelModal.round);
   const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
+  const { refetch } = useGetRoundCandidatesQuery(
+    { round, student },
+    { skip: !round || !student },
+  );
+  const [updateRoundCandidate] = useUpdateRoundCandidateMutation();
   const [error, setError] = useState("");
   const {
     control,
@@ -22,15 +30,19 @@ export default function Result(props) {
   const onSubmit = async (data) => {
     setError("");
     try {
-      const { data: roundInfo } = await BackendClient.get("round_candidates/", {
-        params: { round, student },
-      });
-      for (const row of roundInfo) {
-        const remarks = row.remarks == null ? data.comment : row.remarks + " ; " + data.comment;
-        await BackendClient.patch(`round_candidates/${row.id}/`, { remarks });
+      const rows = await refetch().unwrap();
+      for (const row of rows) {
+        const remarks =
+          row.remarks == null ? data.comment : row.remarks + " ; " + data.comment;
+        await updateRoundCandidate({ id: row.id, remarks }).unwrap();
       }
     } catch (e) {
-      setError(roundCandidateError(e, "Could not save the comment."));
+      setError(
+        roundCandidateError(
+          e?.response ? e : { response: { data: e?.data } },
+          "Could not save the comment.",
+        ),
+      );
     }
   };
   const theme = useSelector((state) => state.theme.theme);

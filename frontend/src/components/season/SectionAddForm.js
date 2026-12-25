@@ -7,6 +7,7 @@ import themes from "../../theme";
 import getProjectCandidateList from "../../requests/getProjectCandidate";
 import getRoundCandidateList from "../../requests/getRoundCandidate";
 import { setSectionData, setMarksData } from "../../features/panelModalSlice";
+import { api } from "../../services/api";
 
 export default function AddSectionForm(props) {
   let roundId = useSelector((state) => state.roundTab.value);
@@ -38,6 +39,7 @@ export default function AddSectionForm(props) {
   const onSubmit = async (data) => {
     BackendClient.post("sections/", data).then(async (res) => {
       if (props.fromPanel) {
+        dispatch(api.util.invalidateTags(["SectionalMark"]));
         let sectionData = await BackendClient.get(
           "sectional_marks/?section__round=" + roundId2 + "&student=" + student
         ).then((res) => {

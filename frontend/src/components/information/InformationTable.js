@@ -1,103 +1,156 @@
 import * as React from "react";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 import ConveyButton from "./ConveyButton";
-import getInformation from "../../requests/getInformation";
-import { useSelector, useDispatch } from "react-redux";
-import { useEffect } from "react";
-import BackendClient from "../../BackendClient";
-import { Alert, Button } from "@mui/material";
+import { useSelector } from "react-redux";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import { firstPage } from "../grid";
+import {
+  useGetInformationQuery,
+  useSendInformationEmailMutation,
+  useUpdateInformationMutation,
+  useUpdateRoundCandidateTimeMutation,
+} from "../../services/api";
 import roundCandidateError from "../../requests/roundCandidateError";
 
-const columns = [
-  { field: "id", headerName: "ID", flex: 1, headerClassName: "headers" },
-  { field: "name", headerName: "Name", flex: 10, headerClassName: "headers" },
-  {
-    field: "information",
-    headerName: "Information",
-    flex: 15,
-    headerClassName: "headers",
-  },
-  { field: "phone", headerName: "Phone", flex: 10, headerClassName: "headers" },
-  { field: "email", headerName: "Email", flex: 10, headerClassName: "headers" },
-  {
-    field: "conveyed",
-    headerName: "Conveyed",
-    flex: 8,
-    display: "flex",
-    renderCell: (conveyed, id) => <ConveyButton checked={conveyed} id={id} />,
-    editable: true,
-    headerClassName: "headers",
-  },
-  {
-    field: "studentID",
-    headerName: "SID",
-    flex: 5,
-    headerClassName: "headers",
-  },
-  {
-    field: "DateAndTime",
-    headerName: "DateAndTime",
-    headerClassName: "headers",
-    flex: 10,
-    type: "dateTime",
-    editable: "true",
-  },
-  {
-    field: "sendEmail",
-    headerName: "Send Email",
-    flex: 10,
-    display: "flex",
-    renderCell: (row) => {
-      return (
-        <Button
-          onClick={(event) => {
-            BackendClient.post("info/email/", { data: row.row });
-          }}
-          color="secondary"
-          variant="contained"
-        >
-          Send
-        </Button>
-      );
-    },
-    editable: true,
-    headerClassName: "headers",
-  },
-];
-
 export default function InformationTable() {
-  const dispatch = useDispatch();
   const [error, setError] = React.useState("");
-  const informationData = useSelector(
-    (state) => state.information.informationData,
-  );
   const seasonValue = useSelector((state) => state.season.value);
-  useEffect(() => {
-    const request = getInformation();
-    request(dispatch, seasonValue);
-  }, [dispatch, seasonValue]);
-  const rows2 = [
-    informationData.map((data, id) => {
-      let dateAndTime = null;
-      if (data.round_info.time_start) {
-        // The API returns DD-MM-YYYY HH:mm:ss in Asia/Kolkata. The grid needs a Date.
-        const [day, month, year, time] = data.round_info.time_start.split(/[- ]/);
-        dateAndTime = new Date(`${year}-${month}-${day}T${time}+05:30`);
+  const { data: informationData = [], isLoading } = useGetInformationQuery(
+    seasonValue,
+    { skip: !seasonValue },
+  );
+  const [updateInformation] = useUpdateInformationMutation();
+  const [sendInformationEmail] = useSendInformationEmailMutation();
+  const [updateRoundCandidateTime] = useUpdateRoundCandidateTimeMutation();
+  const [sendStatus, setSendStatus] = React.useState({});
+
+  const handleSendEmail = React.useCallback(
+    async (id) => {
+      setSendStatus((prev) => ({ ...prev, [id]: { status: "sending" } }));
+      try {
+        await sendInformationEmail(id).unwrap();
+        setSendStatus((prev) => ({ ...prev, [id]: { status: "sent" } }));
+      } catch (err) {
+        const message = err?.data?.detail || "Failed to send";
+        setSendStatus((prev) => ({
+          ...prev,
+          [id]: { status: "error", message },
+        }));
       }
-      return {
-        id: data.id,
-        name: data.student.name,
-        information: data.information,
-        phone: data.student.mobile_no,
-        email: data.student.email,
-        conveyed: data.is_conveyed,
-        studentID: data.student.id,
-        DateAndTime: dateAndTime,
-        roundInfoId: data.round_info.id,
-      };
-    }),
-  ];
+    },
+    [sendInformationEmail],
+  );
+
+  const columns = React.useMemo(
+    () => [
+      { field: "id", headerName: "ID", flex: 1, headerClassName: "headers" },
+      { field: "name", headerName: "Name", flex: 10, headerClassName: "headers" },
+      {
+        field: "information",
+        headerName: "Information",
+        flex: 15,
+        headerClassName: "headers",
+      },
+      {
+        field: "phone",
+        headerName: "Phone",
+        flex: 10,
+        headerClassName: "headers",
+      },
+      {
+        field: "email",
+        headerName: "Email",
+        flex: 10,
+        headerClassName: "headers",
+      },
+      {
+        field: "conveyed",
+        headerName: "Conveyed",
+        flex: 8,
+        display: "flex",
+        renderCell: (params) => (
+          <ConveyButton
+            checked={params}
+            onToggle={(id, is_conveyed) => updateInformation({ id, is_conveyed })}
+          />
+        ),
+        headerClassName: "headers",
+      },
+      {
+        field: "studentID",
+        headerName: "SID",
+        flex: 5,
+        headerClassName: "headers",
+      },
+      {
+        field: "DateAndTime",
+        headerName: "DateAndTime",
+        headerClassName: "headers",
+        flex: 10,
+        type: "dateTime",
+        editable: true,
+      },
+      {
+        field: "sendEmail",
+        headerName: "Send Email",
+        flex: 12,
+        minWidth: 160,
+        display: "flex",
+        renderCell: (params) => {
+          const rowStatus = sendStatus[params.row.id];
+          return (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Button
+                disabled={rowStatus?.status === "sending"}
+                onClick={() => handleSendEmail(params.row.id)}
+                color="secondary"
+                variant="contained"
+              >
+                Send
+              </Button>
+              {rowStatus?.status === "sent" && (
+                <Typography variant="caption" color="success.main">
+                  Sent
+                </Typography>
+              )}
+              {rowStatus?.status === "error" && (
+                <Typography variant="caption" color="error">
+                  {rowStatus.message}
+                </Typography>
+              )}
+            </Box>
+          );
+        },
+        headerClassName: "headers",
+      },
+    ],
+    [handleSendEmail, sendStatus, updateInformation],
+  );
+
+  const rows = React.useMemo(
+    () =>
+      informationData.map((data) => {
+        let dateAndTime = null;
+        if (data.round_info?.time_start) {
+          // The API returns DD-MM-YYYY HH:mm:ss in Asia/Kolkata. The grid needs a Date.
+          const [day, month, year, time] =
+            data.round_info.time_start.split(/[- ]/);
+          dateAndTime = new Date(`${year}-${month}-${day}T${time}+05:30`);
+        }
+        return {
+          id: data.id,
+          name: data.student.name,
+          information: data.information,
+          phone: data.student.mobile_no,
+          email: data.student.email,
+          conveyed: data.is_conveyed,
+          studentID: data.student.id,
+          DateAndTime: dateAndTime,
+          roundInfoId: data.round_info?.id ?? null,
+        };
+      }),
+    [informationData],
+  );
   return (
     <div style={{ height: "86vh", width: "100%" }}>
       {error && (
@@ -106,8 +159,9 @@ export default function InformationTable() {
         </Alert>
       )}
       <DataGrid
-        rows={rows2[0]}
+        rows={rows}
         columns={columns}
+        loading={isLoading}
         initialState={firstPage(10)}
         pageSizeOptions={[10]}
         slots={{
@@ -121,17 +175,26 @@ export default function InformationTable() {
           },
         }}
         processRowUpdate={async (newRow, oldRow) => {
-          if (newRow.DateAndTime?.getTime() === oldRow.DateAndTime?.getTime()) {
+          if (
+            !newRow.roundInfoId ||
+            newRow.DateAndTime?.getTime() === oldRow.DateAndTime?.getTime()
+          ) {
             return newRow;
           }
           setError("");
           try {
-            await BackendClient.patch(`round_candidates/${newRow.roundInfoId}/`, {
+            await updateRoundCandidateTime({
+              id: newRow.roundInfoId,
               time_start: newRow.DateAndTime,
-            });
+            }).unwrap();
             return newRow;
           } catch (e) {
-            setError(roundCandidateError(e, "Could not save the interview time."));
+            setError(
+              roundCandidateError(
+                { response: { data: e?.data } },
+                "Could not save the interview time.",
+              ),
+            );
             return oldRow;
           }
         }}

@@ -11,6 +11,7 @@ class Sectional_Marks(models.Model):
 
     class Meta:
         verbose_name_plural = "Sectional_marks"
+        unique_together = ["student", "section"]
 
     def __str__(self):
         return f"{self.section}-{self.student}"

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from mainapp.blind import BlindMarksSerializerMixin
+from mainapp.serializers.unique_marks import UniqueMarksListSerializer, UniqueMarksSerializerMixin
 from mainapp.serializers.candidate import CandidateNameSerializer
 from mainapp.serializers.question import QuestionSerializer
 from mainapp.marking import save_answer
@@ -34,7 +35,9 @@ class QueueAnswerSerializer(QuestionStatusSerializer):
         return data
 
 
-class QuestionStatusDefaultSerializer(BlindMarksSerializerMixin, serializers.ModelSerializer):
+class QuestionStatusDefaultSerializer(
+    UniqueMarksSerializerMixin, BlindMarksSerializerMixin, serializers.ModelSerializer
+):
     marked_by = UserNameSerializer(read_only=True)
     rubric_marks = RubricMarkSerializer(many=True, required=False, write_only=True)
     # The marked_at the marker saw when they opened the answer (null if it had none).
@@ -42,6 +45,7 @@ class QuestionStatusDefaultSerializer(BlindMarksSerializerMixin, serializers.Mod
 
     class Meta:
         model = Question_Status
+        list_serializer_class = UniqueMarksListSerializer
         fields = "__all__"
         # mainapp.marks.recalculate works out normalized_marks, and mainapp.marking sets marked_at.
         read_only_fields = ["normalized_marks", "marked_at"]

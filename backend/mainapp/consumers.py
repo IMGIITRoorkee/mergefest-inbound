@@ -2,8 +2,8 @@ import json
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from mainapp.serializers import ChatsDefaultSerializer
 from asgiref.sync import sync_to_async
-import datetime
 from channels.db import database_sync_to_async
+from django.utils import timezone
 from mainapp.models import Question, User
 from mainapp.permissions import can_see_marks
 from mainapp.serializers import UserNameSerializer
@@ -81,7 +81,8 @@ class AsyncChatUser(LoggedInConsumer):
         await self.send_json({"data": message})
 
     async def receive_json(self, data, **kwargs):
-        data["time"] = datetime.datetime.now()
+        # With its time zone, as the API sends it, so the page shows the same time after a reload.
+        data["time"] = timezone.now().isoformat()
         # The sender is whoever is logged in, never what the client says.
         data["sender"] = self.scope["user"].pk
         await return_validated_serializer(data)

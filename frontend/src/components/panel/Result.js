@@ -1,7 +1,9 @@
-import { Box, Button, FormControl, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, FormControl, TextField, Typography } from "@mui/material";
+import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
+import roundCandidateError from "../../requests/roundCandidateError";
 import RoundMovePopover from "../season/RoundMovePopOver";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 import {
@@ -13,11 +15,12 @@ export default function Result(props) {
   const round = useSelector((state) => state.panelModal.round);
   const student = useSelector((state) => state.panelModal.student);
   const dispatch = useDispatch();
-  const { data: roundInfo = [] } = useGetRoundCandidatesQuery(
+  const { refetch } = useGetRoundCandidatesQuery(
     { round, student },
     { skip: !round || !student },
   );
   const [updateRoundCandidate] = useUpdateRoundCandidateMutation();
+  const [error, setError] = useState("");
   const {
     control,
     handleSubmit,
@@ -25,10 +28,21 @@ export default function Result(props) {
     formState: { errors },
   } = useForm();
   const onSubmit = async (data) => {
-    for (const entry of roundInfo) {
-      const rmks =
-        entry.remarks != null ? entry.remarks + " ; " + data.comment : data.comment;
-      await updateRoundCandidate({ id: entry.id, remarks: rmks });
+    setError("");
+    try {
+      const rows = await refetch().unwrap();
+      for (const row of rows) {
+        const remarks =
+          row.remarks == null ? data.comment : row.remarks + " ; " + data.comment;
+        await updateRoundCandidate({ id: row.id, remarks }).unwrap();
+      }
+    } catch (e) {
+      setError(
+        roundCandidateError(
+          e?.response ? e : { response: { data: e?.data } },
+          "Could not save the comment.",
+        ),
+      );
     }
   };
   const theme = useSelector((state) => state.theme.theme);
@@ -42,6 +56,11 @@ export default function Result(props) {
     >
       <Box sx={{ alignSelf: "center" }}>
         <form onSubmit={handleSubmit(onSubmit)}>
+          {error && (
+            <Alert severity="error" onClose={() => setError("")}>
+              {error}
+            </Alert>
+          )}
           <Controller
             name="comment"
             control={control}

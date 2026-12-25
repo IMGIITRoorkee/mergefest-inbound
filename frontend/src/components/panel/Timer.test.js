@@ -42,7 +42,6 @@ test("End Round preserves the running interview until the server confirms succes
     expect.objectContaining({
       url: "panels/1/end_interview/",
       method: "post",
-      withXSRFToken: true,
     }),
   );
 

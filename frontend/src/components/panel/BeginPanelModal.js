@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Modal,
   Typography,
@@ -14,7 +15,7 @@ import {
   setRound,
   resetTimer,
 } from "../../features/panelModalSlice";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import useSocket from "../../hooks/useSocket";
 import { channels, readPanelEvent } from "../../hooks/socketEvents";
 import {
@@ -33,6 +34,7 @@ export default function BeginPanelModal(props) {
   });
   const { data: panelData } = useGetPanelQuery(props.id, { skip: !props.id });
   const [updatePanel] = useUpdatePanelMutation();
+  const [error, setError] = useState("");
 
   const {
     control,
@@ -68,13 +70,21 @@ export default function BeginPanelModal(props) {
   };
   const onSubmit = async (data) => {
     if (!data.student || !data.round) return;
+    setError("");
     const current_date = new Date();
-    await updatePanel({
-      id: props.id,
-      current_student: data.student,
-      start_time: current_date,
-      current_round: data.round,
-    }).unwrap();
+    try {
+      await updatePanel({
+        id: props.id,
+        current_student: data.student,
+        start_time: current_date,
+        current_round: data.round,
+      }).unwrap();
+    } catch (err) {
+      setError(
+        err?.data?.detail || "Could not start the interview. Please try again.",
+      );
+      return;
+    }
     dispatch(setStudent(data.student));
     dispatch(setRound(data.round));
     reset();
@@ -109,6 +119,11 @@ export default function BeginPanelModal(props) {
         </Typography>
         <Box>
           <form onSubmit={handleSubmit(onSubmit)}>
+            {error && (
+              <Alert severity="error" onClose={() => setError("")}>
+                {error}
+              </Alert>
+            )}
             <Controller
               name="round"
               control={control}

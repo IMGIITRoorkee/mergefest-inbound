@@ -13,13 +13,7 @@ import BackendClient from "../BackendClient";
 // Uses BackendClient (axios), so requests carry the session cookie and CSRF token like the rest of the app.
 async function backendQuery({ url, method = "get", data, params }) {
   try {
-    const response = await BackendClient.request({
-      url,
-      method,
-      data,
-      params,
-      withXSRFToken: true,
-    });
+    const response = await BackendClient.request({ url, method, data, params });
     return { data: response.data };
   } catch (error) {
     return {
@@ -36,6 +30,7 @@ export const api = createApi({
   baseQuery: backendQuery,
   tagTypes: [
     "Season",
+    "User",
     "Question",
     "Answer",
     "Panel",
@@ -43,7 +38,6 @@ export const api = createApi({
     "RoundCandidate",
     "Candidate",
     "SectionalMark",
-    "Project",
     "PanelChat",
   ],
   endpoints: (build) => ({
@@ -66,6 +60,10 @@ export const api = createApi({
     deleteSeason: build.mutation({
       query: (id) => ({ url: `seasons/${id}/`, method: "delete" }),
       invalidatesTags: ["Season"],
+    }),
+    getUsers: build.query({
+      query: () => ({ url: "users/" }),
+      providesTags: ["User"],
     }),
     getRounds: build.query({
       query: (season) => ({ url: "rounds/", params: { season } }),
@@ -148,12 +146,6 @@ export const api = createApi({
       }),
       providesTags: ["SectionalMark"],
     }),
-    getProjectsByRound: build.query({
-      query: (roundId) => ({
-        url: `round_candidates/get_projects_by_round/${roundId}/`,
-      }),
-      providesTags: (result, error, roundId) => [{ type: "Project", id: roundId }],
-    }),
     getPanelChats: build.query({
       query: (panelId) => ({ url: "chats/", params: { panel: panelId } }),
       providesTags: (result, error, panelId) => [{ type: "PanelChat", id: panelId }],
@@ -222,6 +214,7 @@ export const {
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
+  useGetUsersQuery,
   useGetRoundsQuery,
   useGetAssignedQuestionsQuery,
   useSaveRubricMutation,
@@ -232,7 +225,6 @@ export const {
   useGetRoundCandidatesQuery,
   useGetCandidateQuery,
   useGetSectionalMarksQuery,
-  useGetProjectsByRoundQuery,
   useGetPanelChatsQuery,
   useUpdatePanelMutation,
   useEndInterviewMutation,

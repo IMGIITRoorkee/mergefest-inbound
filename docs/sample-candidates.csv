@@ -1,0 +1,5 @@
+name,email,branch,mobile_no,year,CG,enrollment_number,candidate_from
+Asha Verma,asha.verma@example.com,Computer Science and Engineering,0000012345,1,8.6,26114901,T
+Kabir Rao,kabir.rao@example.com,Electrical Engineering,0000023456,2,7.45,25115902,P
+Meher Gill,meher.gill@example.com,,0000034567,1,,26117903,T
+Dev Pillai,,Architecture,,3,9,,O

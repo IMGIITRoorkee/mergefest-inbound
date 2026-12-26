@@ -3,7 +3,7 @@
 //   const send = useSocket(channels.chat(0), (data) => { ... });
 //
 // `onMessage` gets the `data` of each message (see socketEvents.js to read it). `send` sends JSON once
-// the socket is open. Passing a null channel opens nothing.
+// the socket is open, and returns whether it did. Passing a null channel opens nothing.
 import { useCallback, useEffect, useRef } from "react";
 import { WEBSOCKET_HOST } from "../constants";
 
@@ -37,8 +37,8 @@ export default function useSocket(channel, onMessage) {
 
   return useCallback((payload) => {
     const ws = socket.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
-    }
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(payload));
+    return true;
   }, []);
 }

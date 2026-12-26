@@ -15,6 +15,7 @@ class Question_Status(models.Model):
 
     class Meta:
         verbose_name_plural = "Question_Status"
+        unique_together = ["student", "question"]
 
     def __str__(self):
         return f"{self.student}-{self.question}"

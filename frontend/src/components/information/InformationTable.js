@@ -15,14 +15,32 @@ import roundCandidateError from "../../requests/roundCandidateError";
 export default function InformationTable() {
   const [error, setError] = React.useState("");
   const seasonValue = useSelector((state) => state.season.value);
-  const { data: informationData = [], isLoading } = useGetInformationQuery(
-    seasonValue,
-    { skip: !seasonValue },
-  );
+  const { currentData: informationData = [], isFetching } =
+    useGetInformationQuery(seasonValue, {
+      skip: !seasonValue,
+      refetchOnMountOrArgChange: true,
+    });
   const [updateInformation] = useUpdateInformationMutation();
   const [sendInformationEmail] = useSendInformationEmailMutation();
   const [updateRoundCandidateTime] = useUpdateRoundCandidateTimeMutation();
   const [sendStatus, setSendStatus] = React.useState({});
+
+  const handleToggleConveyed = React.useCallback(
+    async (id, is_conveyed) => {
+      setError("");
+      try {
+        await updateInformation({ id, is_conveyed }).unwrap();
+      } catch (err) {
+        setError(
+          roundCandidateError(
+            { response: { data: err?.data } },
+            "Could not save conveyed status.",
+          ),
+        );
+      }
+    },
+    [updateInformation],
+  );
 
   const handleSendEmail = React.useCallback(
     async (id) => {
@@ -69,10 +87,7 @@ export default function InformationTable() {
         flex: 8,
         display: "flex",
         renderCell: (params) => (
-          <ConveyButton
-            checked={params}
-            onToggle={(id, is_conveyed) => updateInformation({ id, is_conveyed })}
-          />
+          <ConveyButton checked={params} onToggle={handleToggleConveyed} />
         ),
         headerClassName: "headers",
       },
@@ -124,7 +139,7 @@ export default function InformationTable() {
         headerClassName: "headers",
       },
     ],
-    [handleSendEmail, sendStatus, updateInformation],
+    [handleSendEmail, handleToggleConveyed, sendStatus],
   );
 
   const rows = React.useMemo(
@@ -161,7 +176,7 @@ export default function InformationTable() {
       <DataGrid
         rows={rows}
         columns={columns}
-        loading={isLoading}
+        loading={isFetching}
         initialState={firstPage(10)}
         pageSizeOptions={[10]}
         slots={{

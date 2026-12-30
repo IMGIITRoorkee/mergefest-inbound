@@ -28,8 +28,77 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "User", "Question", "Answer"],
+  tagTypes: [
+    "Season",
+    "User",
+    "Question",
+    "Answer",
+    "Candidate",
+    "RoundCandidate",
+    "SectionalMark",
+  ],
   endpoints: (build) => ({
+    getCandidate: build.query({
+      query: (id) => ({ url: `candidates/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Candidate", id }],
+    }),
+    getRoundCandidates: build.query({
+      query: ({ round, student } = {}) => ({
+        url: "round_candidates/",
+        params: {
+          ...(round != null ? { round } : {}),
+          ...(student != null ? { student } : {}),
+        },
+      }),
+      providesTags: ["RoundCandidate"],
+    }),
+    getSectionalMarks: build.query({
+      query: ({ round, student }) => ({
+        url: "sectional_marks/",
+        params: { section__round: round, student },
+      }),
+      providesTags: ["SectionalMark"],
+    }),
+    getSeasonCandidates: build.query({
+      query: (season) => ({ url: "candidates/", params: { season } }),
+      providesTags: (candidates = []) => [
+        { type: "Candidate", id: "LIST" },
+        ...candidates.map(({ id }) => ({ type: "Candidate", id })),
+      ],
+    }),
+    updateCandidate: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: (_result, error, { id }) =>
+        error
+          ? []
+          : [
+              { type: "Candidate", id },
+              { type: "Candidate", id: "LIST" },
+            ],
+    }),
+    deleteCandidate: build.mutation({
+      query: (id) => ({ url: `candidates/${id}/`, method: "delete" }),
+      invalidatesTags: (_result, error, id) =>
+        error
+          ? []
+          : [
+              { type: "Candidate", id },
+              { type: "Candidate", id: "LIST" },
+            ],
+    }),
+    uploadCandidates: build.mutation({
+      query: (data) => ({
+        url: "candidates/upload_data_through_file/",
+        method: "post",
+        data,
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [{ type: "Candidate", id: "LIST" }],
+    }),
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
       providesTags: ["Season"],
@@ -130,6 +199,13 @@ export function putAnswer(question, saved) {
 }
 
 export const {
+  useGetCandidateQuery,
+  useGetRoundCandidatesQuery,
+  useGetSectionalMarksQuery,
+  useGetSeasonCandidatesQuery,
+  useUpdateCandidateMutation,
+  useDeleteCandidateMutation,
+  useUploadCandidatesMutation,
   useGetSeasonsQuery,
   useAddSeasonMutation,
   useUpdateSeasonMutation,

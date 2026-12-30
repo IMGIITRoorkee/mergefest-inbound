@@ -10,6 +10,6 @@ export default function Student() {
   const dispatch = useDispatch();
   useEffect(() => {
     CheckLogin(dispatch);
-  });
-  return <Drawer content={<StudentContent id={id} />} />;
+  }, [dispatch]);
+  return <Drawer content={<StudentContent id={Number(id)} />} />;
 }

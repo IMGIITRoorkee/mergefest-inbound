@@ -1,3 +1,4 @@
+import { useUpdateCandidateMutation } from "../../services/api";
 import { useState } from "react";
 import {
   Box,
@@ -84,6 +85,7 @@ export function RoundActions({
   onRefresh,
   onError,
 }) {
+  const [updateCandidate] = useUpdateCandidateMutation();
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const [confirm, setConfirm] = useState("");
@@ -105,18 +107,17 @@ export function RoundActions({
               ? BackendClient.delete("round_candidates/" + row.id + "/", {
                   withXSRFToken: true,
                 })
-              : BackendClient.patch(
-                  "candidates/" + row.student_id + "/",
-                  { is_exterminated: true },
-                  { withXSRFToken: true },
-                ),
+              : updateCandidate({
+                  id: row.student_id,
+                  is_exterminated: true,
+                }).unwrap(),
           ),
         );
       }
       onClear();
     } catch (e) {
       onError(
-        e.response?.data?.detail ||
+        e.data?.detail || e.response?.data?.detail ||
           "Could not complete the action. Check the refreshed round before retrying.",
       );
     } finally {

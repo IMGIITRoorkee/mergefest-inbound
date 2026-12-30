@@ -2,8 +2,8 @@ import * as React from "react";
 import Popover from "@mui/material/Popover";
 import { useDispatch, useSelector } from "react-redux";
 import { setAnchorEl } from "../../features/csvUploadPopOverSlice";
-import BackendClient from "../../BackendClient";
-import getSeasonCandidateList from "../../requests/getSeasonCandidateList";
+import { useUploadCandidatesMutation } from "../../services/api";
+import Alert from "@mui/material/Alert";
 import { useState } from "react";
 import themes from "../../theme";
 
@@ -12,7 +12,11 @@ export default function CSVUploadPopOver(props) {
   const anchorEl = useSelector((state) => state.csvUploadPopOver.anchorEl);
   const theme = useSelector((state) => state.theme.theme);
 
+  const [uploadCandidates, { isLoading }] = useUploadCandidatesMutation();
+  const [error, setError] = useState(null);
   const handleClose = () => {
+    setError(null);
+    changeFile(null);
     dispatch(setAnchorEl(null));
   };
   let params = new URLSearchParams(window.location.search);
@@ -20,19 +24,25 @@ export default function CSVUploadPopOver(props) {
   const open = Boolean(anchorEl);
   const id = open ? "simple-popover" : undefined;
   const [file, changeFile] = useState();
-  const onsubmit = (e) => {
+  const onsubmit = async (e) => {
     e.preventDefault();
     let formData = new FormData();
     formData.append("seasonId", seasonid);
     formData.append("csv_file", file);
 
-    BackendClient.post("candidates/upload_data_through_file/", formData).then(
-      (res) => {
-        handleClose();
-        const request = getSeasonCandidateList();
-        request(dispatch, seasonid);
-      }
-    );
+    setError(null);
+    try {
+      await uploadCandidates(formData).unwrap();
+      handleClose();
+    } catch (err) {
+      setError(
+        err.data?.detail
+          ? err.data
+          : { detail: "Could not upload the file. Try again." },
+      );
+      changeFile(null);
+      e.target.reset();
+    }
   };
   return (
     <div>
@@ -47,7 +57,18 @@ export default function CSVUploadPopOver(props) {
         }}
       >
         <form onSubmit={onsubmit}>
+          {error && (
+            <Alert severity="error">
+              {error.detail}
+              {error.errors?.map(({ row, column, value, message }) => (
+                <div key={`${row}-${column}`}>
+                  Row {row}, {column} ({value}): {message}
+                </div>
+              ))}
+            </Alert>
+          )}
           <input
+            disabled={isLoading}
             type="file"
             onChange={(event) => {
               changeFile(event.target.files[0]);
@@ -55,6 +76,7 @@ export default function CSVUploadPopOver(props) {
           ></input>
           <input
             type="submit"
+            disabled={!file || isLoading}
             style={{ backgroundColor: themes[theme].secondary.main }}
           />
         </form>

@@ -17,7 +17,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import { setSelectionModel } from "../../features/candidateSelectionSlice";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 import {
-  useDeleteCandidateMutation,
+  useDeleteCandidatesMutation,
   useUpdateCandidateMutation,
 } from "../../services/api";
 import CSVUploadPopOver from "./CSVUploadPopOver";
@@ -111,7 +111,7 @@ function CustomToolbar() {
 export default function CandidateListTable({ candidates }) {
   const [columns, setColumns] = useState(FIXED_COLUMNS);
   const [updateCandidate] = useUpdateCandidateMutation();
-  const [deleteCandidate] = useDeleteCandidateMutation();
+  const [deleteCandidates] = useDeleteCandidatesMutation();
   const [error, setError] = useState("");
   const year = useSelector((state) => state.user.year);
   React.useEffect(() => {
@@ -165,9 +165,7 @@ export default function CandidateListTable({ candidates }) {
     setDeletePopOverAnchorEl(false);
     setError("");
     try {
-      await Promise.all(
-        selectionModel.map(({ id }) => deleteCandidate(id).unwrap()),
-      );
+      await deleteCandidates(selectionModel.map(({ id }) => id)).unwrap();
     } catch {
       setError("Could not delete all selected candidates.");
     }

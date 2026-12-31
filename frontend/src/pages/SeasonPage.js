@@ -16,7 +16,10 @@ export default function SeasonPage() {
   const dispatch = useDispatch();
   const [params] = useSearchParams();
   const id = params.get("sid");
-  const { currentData: candidates = [] } = useGetSeasonCandidatesQuery(id);
+  const { currentData: candidates = [] } = useGetSeasonCandidatesQuery(id, {
+    skip: !id,
+    refetchOnMountOrArgChange: true,
+  });
   useEffect(() => {
     CheckLogin(dispatch);
     const request = getRoundList();

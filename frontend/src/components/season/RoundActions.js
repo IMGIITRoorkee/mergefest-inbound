@@ -1,4 +1,4 @@
-import { useUpdateCandidateMutation } from "../../services/api";
+import { useRejectCandidatesMutation } from "../../services/api";
 import { useState } from "react";
 import {
   Box,
@@ -85,7 +85,7 @@ export function RoundActions({
   onRefresh,
   onError,
 }) {
-  const [updateCandidate] = useUpdateCandidateMutation();
+  const [rejectCandidates] = useRejectCandidatesMutation();
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const [confirm, setConfirm] = useState("");
@@ -100,19 +100,16 @@ export function RoundActions({
     try {
       if (action === "move") {
         await moveRound(next.id, season, eligible, next.name);
-      } else {
+      } else if (action === "Remove from round") {
         await Promise.all(
           selected.map((row) =>
-            action === "Remove from round"
-              ? BackendClient.delete("round_candidates/" + row.id + "/", {
-                  withXSRFToken: true,
-                })
-              : updateCandidate({
-                  id: row.student_id,
-                  is_exterminated: true,
-                }).unwrap(),
+            BackendClient.delete("round_candidates/" + row.id + "/", {
+              withXSRFToken: true,
+            }),
           ),
         );
+      } else {
+        await rejectCandidates(selected.map((row) => row.student_id)).unwrap();
       }
       onClear();
     } catch (e) {

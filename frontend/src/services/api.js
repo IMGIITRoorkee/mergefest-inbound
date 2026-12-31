@@ -25,6 +25,22 @@ async function backendQuery({ url, method = "get", data, params }) {
   }
 }
 
+// Wait for every write before invalidating, including when only some succeed.
+function candidateBatch(method, data) {
+  return {
+    async queryFn(ids, _api, _options, baseQuery) {
+      const results = await Promise.all(
+        ids.map((id) => baseQuery({ url: `candidates/${id}/`, method, data })),
+      );
+      return results.find((result) => result.error) || { data: null };
+    },
+    invalidatesTags: (_result, _error, ids) => [
+      ...ids.map((id) => ({ type: "Candidate", id })),
+      { type: "Candidate", id: "LIST" },
+    ],
+  };
+}
+
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
@@ -80,16 +96,10 @@ export const api = createApi({
               { type: "Candidate", id: "LIST" },
             ],
     }),
-    deleteCandidate: build.mutation({
-      query: (id) => ({ url: `candidates/${id}/`, method: "delete" }),
-      invalidatesTags: (_result, error, id) =>
-        error
-          ? []
-          : [
-              { type: "Candidate", id },
-              { type: "Candidate", id: "LIST" },
-            ],
-    }),
+    deleteCandidates: build.mutation(candidateBatch("delete")),
+    rejectCandidates: build.mutation(
+      candidateBatch("patch", { is_exterminated: true }),
+    ),
     uploadCandidates: build.mutation({
       query: (data) => ({
         url: "candidates/upload_data_through_file/",
@@ -204,7 +214,8 @@ export const {
   useGetSectionalMarksQuery,
   useGetSeasonCandidatesQuery,
   useUpdateCandidateMutation,
-  useDeleteCandidateMutation,
+  useDeleteCandidatesMutation,
+  useRejectCandidatesMutation,
   useUploadCandidatesMutation,
   useGetSeasonsQuery,
   useAddSeasonMutation,

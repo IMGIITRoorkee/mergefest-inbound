@@ -10,3 +10,4 @@ dj-database-url>=2.2
 python-decouple>=3.8
 requests>=2.32
 psycopg[binary]>=3.2
+tzdata>=2024.1

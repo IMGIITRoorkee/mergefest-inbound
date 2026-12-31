@@ -1,4 +1,3 @@
-import Drawer from "../components/Template";
 import SeasonContent from "../components/season/SeasonContent";
 import React, { useEffect } from "react";
 import CheckLogin from "../CheckLogin.js";
@@ -26,5 +25,5 @@ export default function SeasonPage() {
     dispatch(changeRoundValue(0));
   }, [id, dispatch]);
 
-  return <Drawer content={<SeasonContent />} />;
+  return <SeasonContent />;
 }

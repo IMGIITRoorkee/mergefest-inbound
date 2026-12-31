@@ -20,9 +20,12 @@ function jsxInJs() {
         const result = await transformWithOxc(
           code,
           id,
-          { lang: "jsx", jsx: { runtime: "automatic", development: dev, refresh: dev } },
+          {
+            lang: "jsx",
+            jsx: { runtime: "automatic", development: dev, refresh: dev },
+          },
           undefined,
-          config
+          config,
         );
         return { code: result.code, map: result.map };
       },
@@ -48,7 +51,26 @@ export default defineConfig({
     port: 3000,
   },
   optimizeDeps: { rolldownOptions: { plugins: [scanJsAsJsx] } },
-  build: { outDir: "build" },
+  build: {
+    outDir: "build",
+    rolldownOptions: {
+      output: {
+                strictExecutionOrder: true,
+        codeSplitting: {
+          // Move only the matched packages. Without this, what they import comes along, and
+          // the sign-in page ends up downloading grid code.
+          includeDependenciesRecursively: false,
+          groups: [
+            // Keeps the data grid's file under Vite's 500 kB warning.
+            {
+              name: "grid-internals",
+                            test: /node_modules[\\/]@mui[\\/](x-(internals|virtualizer)|x-data-grid[\\/](colDef|constants|locales))[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     // test(), expect() and the cleanup after each test work without imports, as in Jest.

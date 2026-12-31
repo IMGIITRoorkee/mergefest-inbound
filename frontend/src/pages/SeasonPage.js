@@ -1,4 +1,3 @@
-import Drawer from "../components/Template";
 import SeasonContent from "../components/season/SeasonContent";
 import React, { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -31,5 +30,5 @@ export default function SeasonPage() {
     dispatch(changeRoundValue(0));
   }, [id, dispatch]);
 
-  return <Drawer content={<SeasonContent candidates={candidates} />} />;
+  return <SeasonContent candidates={candidates} />;
 }

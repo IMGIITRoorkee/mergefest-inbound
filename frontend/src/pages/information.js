@@ -1,4 +1,3 @@
-import Drawer from "../components/Template";
 import InformationContent from "../components/information/InformationContent";
 import React, { useEffect } from "react";
 import CheckLogin from "../CheckLogin.js";
@@ -11,5 +10,5 @@ export default function Information() {
     const request = getSeasonList();
     request(dispatch);
   }, [dispatch]);
-  return <Drawer content={<InformationContent />} />;
+  return <InformationContent />;
 }

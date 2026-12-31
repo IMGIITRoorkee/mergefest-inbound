@@ -1,5 +1,4 @@
 import { useParams } from "react-router-dom";
-import Drawer from "../components/Template";
 import StudentContent from "../components/student/StudentContent";
 import { useDispatch } from "react-redux";
 import { useEffect } from "react";
@@ -11,5 +10,5 @@ export default function Student() {
   useEffect(() => {
     CheckLogin(dispatch);
   }, [dispatch]);
-  return <Drawer content={<StudentContent id={Number(id)} />} />;
+  return <StudentContent id={Number(id)} />;
 }

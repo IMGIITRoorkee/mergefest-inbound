@@ -29,7 +29,11 @@ export default function InformationTable() {
     async (id, is_conveyed) => {
       setError("");
       try {
-        await updateInformation({ id, is_conveyed }).unwrap();
+        await updateInformation({
+          seasonId: seasonValue,
+          id,
+          is_conveyed,
+        }).unwrap();
       } catch (err) {
         setError(
           roundCandidateError(
@@ -39,7 +43,7 @@ export default function InformationTable() {
         );
       }
     },
-    [updateInformation],
+    [seasonValue, updateInformation],
   );
 
   const handleSendEmail = React.useCallback(

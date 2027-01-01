@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { API, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
-
-const SEASON = "Developer recruitment 2026";
+import { API, SEASON, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
 
 test("a 4th year marks the written test without names, then shows them", async ({ page }) => {
   const noErrors = watchForErrors(page);

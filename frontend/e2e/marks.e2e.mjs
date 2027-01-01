@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { API, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
+import { API, SEASON, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
 
-// Seeded data: in Developer recruitment 2026, Jatin Menon has 30 in the written test.
-const SEASON = "Developer recruitment 2026";
+// Seeded data: in this year's developer season, Jatin Menon has 30 in the written test.
 
 async function openSeason(page) {
   await page.goto("/dashboard");

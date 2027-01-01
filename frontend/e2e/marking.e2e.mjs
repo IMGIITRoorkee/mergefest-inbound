@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { API, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
-
-const SEASON = "Developer recruitment 2026";
+import { API, SEASON, USERS, patch, signIn, watchForErrors } from "./helpers.mjs";
 
 // Open one of the signed-in user's questions with its first `clear` answers unmarked.
 async function openQuestion(page, name, clear) {

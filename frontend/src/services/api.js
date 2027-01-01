@@ -84,18 +84,35 @@ export const api = createApi({
       ],
     }),
     updateCandidate: build.mutation({
-      query: ({ id, ...changes }) => ({
+      query: ({ id, seasonId, ...changes }) => ({
         url: `candidates/${id}/`,
         method: "patch",
         data: changes,
       }),
-      invalidatesTags: (_result, error, { id }) =>
-        error
-          ? []
-          : [
-              { type: "Candidate", id },
-              { type: "Candidate", id: "LIST" },
-            ],
+      async onQueryStarted(
+        { seasonId, id, ...changes },
+        { dispatch, queryFulfilled },
+      ) {
+        let saved;
+        try {
+          saved = (await queryFulfilled).data;
+        } catch {
+          return;
+        }
+        // Overlapping saves can lose an invalidation during a list refetch.
+        dispatch(
+          api.util.updateQueryData("getSeasonCandidates", seasonId, (rows) => {
+            const row = rows.find((item) => item.id === id);
+            if (!row) return;
+            for (const key of Object.keys(changes)) {
+              row[key] =
+                saved && Object.prototype.hasOwnProperty.call(saved, key)
+                  ? saved[key]
+                  : changes[key];
+            }
+          }),
+        );
+      },
     }),
     deleteCandidates: build.mutation(candidateBatch("delete")),
     rejectCandidates: build.mutation(

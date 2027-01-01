@@ -108,7 +108,7 @@ function CustomToolbar() {
   );
 }
 
-export default function CandidateListTable({ candidates }) {
+export default function CandidateListTable({ seasonId, candidates }) {
   const [columns, setColumns] = useState(FIXED_COLUMNS);
   const [updateCandidate] = useUpdateCandidateMutation();
   const [deleteCandidates] = useDeleteCandidatesMutation();
@@ -179,6 +179,7 @@ export default function CandidateListTable({ candidates }) {
     setError("");
     try {
       const saved = await updateCandidate({
+        seasonId,
         id: newRow.id,
         [field]: newRow[field],
       }).unwrap();

@@ -30,5 +30,5 @@ export default function SeasonPage() {
     dispatch(changeRoundValue(0));
   }, [id, dispatch]);
 
-  return <SeasonContent candidates={candidates} />;
+  return <SeasonContent seasonId={id} candidates={candidates} />;
 }

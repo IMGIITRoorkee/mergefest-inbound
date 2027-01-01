@@ -4,7 +4,7 @@ import CandidateListTable from "./CandidateListTable";
 import RoundTable from "./RoundTable";
 import RoundTabs from "./RoundTabs";
 
-export default function SeasonContent({ candidates }) {
+export default function SeasonContent({ seasonId, candidates }) {
   const { isLoading, value, roundData } = useSelector(
     (state) => state.roundTab,
   );
@@ -16,7 +16,7 @@ export default function SeasonContent({ candidates }) {
   return index < 0 ? (
     <>
       {tabs}
-      <CandidateListTable candidates={candidates} />
+      <CandidateListTable seasonId={seasonId} candidates={candidates} />
     </>
   ) : (
     <RoundTable key={value} round={rounds[index]} next={rounds[index + 1]}>

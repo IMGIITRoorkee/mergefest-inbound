@@ -7,7 +7,6 @@ import { useTheme } from "@mui/material/styles";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import MeetingRoomOutlinedIcon from "@mui/icons-material/MeetingRoomOutlined";
-import Shell from "../components/Template";
 import {
   IconTile,
   InitialsAvatar,
@@ -84,7 +83,7 @@ export default function Kit() {
     CheckLogin(dispatch);
   }, [dispatch]);
   return (
-    <Shell>
+    <>
       <Box sx={{ maxWidth: 1080 }}>
         <PageHeader
           trail="Design"
@@ -310,6 +309,6 @@ export default function Kit() {
           />
         </Section>
       </Box>
-    </Shell>
+    </>
   );
 }

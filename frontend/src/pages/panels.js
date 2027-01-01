@@ -1,6 +1,5 @@
 import React, { useEffect } from "react";
 import CheckLogin from "../CheckLogin.js";
-import Drawer from "../components/Template";
 import PanelsContent from "../components/panels/PanelsContent.js";
 import { useDispatch, useSelector } from "react-redux";
 import getSeasonList from "../requests/getSeasonList.js";
@@ -16,5 +15,5 @@ export default function Panels() {
     const userListRequest = getUserList();
     userListRequest(dispatch);
   }, [dispatch]);
-  return <Drawer content={<PanelsContent />} />;
+  return <PanelsContent />;
 }

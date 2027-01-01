@@ -8,6 +8,7 @@ import {
   GridToolbarFilterButton,
   GridToolbarExport,
   GridToolbarDensitySelector,
+  useGridApiRef,
 } from "@mui/x-data-grid";
 import { useDispatch, useSelector } from "react-redux";
 import { Alert, Button, Typography, Box, Checkbox } from "@mui/material";
@@ -109,6 +110,7 @@ function CustomToolbar() {
 }
 
 export default function CandidateListTable({ seasonId, candidates }) {
+  const apiRef = useGridApiRef();
   const [columns, setColumns] = useState(FIXED_COLUMNS);
   const [updateCandidate] = useUpdateCandidateMutation();
   const [deleteCandidates] = useDeleteCandidatesMutation();
@@ -183,12 +185,13 @@ export default function CandidateListTable({ seasonId, candidates }) {
         id: newRow.id,
         [field]: newRow[field],
       }).unwrap();
-      return { ...oldRow, [field]: saved[field] };
+      const current = apiRef.current?.getRow(newRow.id) ?? oldRow;
+      return { ...current, [field]: saved[field] };
     } catch {
       setError(
         "Could not save the edit. The previous value has been restored.",
       );
-      return oldRow;
+      return apiRef.current?.getRow(newRow.id) ?? oldRow;
     }
   }
 
@@ -243,6 +246,7 @@ export default function CandidateListTable({ seasonId, candidates }) {
         </Alert>
       )}
       <DataGrid
+        apiRef={apiRef}
         rows={candidates}
         columns={columns}
         initialState={firstPage(10)}

@@ -4,7 +4,6 @@ import seasonModalReducer from "./features/seasonModalSlice";
 import drawerReducer from "./features/drawerSlice";
 import userReducer from "./features/userSlice";
 import roundReducer from "./features/roundSlice";
-import informationReducer from "./features/informationSlice";
 import roundTabReducer from "./features/roundTabSlice";
 import candidateListReducer from "./features/candidateListSlice";
 import panelListReducer from "./features/panelListSlice";
@@ -38,7 +37,6 @@ export default configureStore({
     drawer: drawerReducer,
     user: userReducer,
     round: roundReducer,
-    information: informationReducer,
     roundTab: roundTabReducer,
     candidateList: candidateListReducer,
     panelList: panelListReducer,

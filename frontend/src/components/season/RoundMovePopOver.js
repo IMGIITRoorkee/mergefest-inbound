@@ -5,6 +5,7 @@ import { setAnchorEl } from "../../features/roundMovePopOverSlice";
 import { Alert, List, ListItem, ListItemButton, Snackbar } from "@mui/material";
 import moveRound from "../../requests/MoveRound";
 import BackendClient from "../../BackendClient";
+import { api } from "../../services/api";
 import roundCandidateError from "../../requests/roundCandidateError";
 
 export default function RoundMovePopover(props) {
@@ -68,23 +69,35 @@ export default function RoundMovePopover(props) {
                             is_conveyed: false,
                             season: seasonid,
                             round_info: res.data.id,
-                          }).catch((e) => {
-                            setError(roundCandidateError(
-                              e,
-                              "The candidate moved, but the call-list entry could not be created.",
-                            ));
-                          });
+                          })
+                            .then(() => {
+                              dispatch(
+                                api.util.invalidateTags(["Information"]),
+                              );
+                            })
+                            .catch((e) => {
+                              setError(
+                                roundCandidateError(
+                                  e,
+                                  "The candidate moved, but the call-list entry could not be created.",
+                                ),
+                              );
+                            });
                         })
                         .catch((e) => {
-                          setError(roundCandidateError(e, "Could not move the candidate."));
+                          setError(
+                            roundCandidateError(
+                              e,
+                              "Could not move the candidate.",
+                            ),
+                          );
                         });
                     } else {
-                      moveRound(
-                        data.id,
-                        seasonid,
-                        selectedRows,
-                        data.name,
-                      ).catch(showBulkError);
+                      moveRound(data.id, seasonid, selectedRows, data.name)
+                        .then(() => {
+                          dispatch(api.util.invalidateTags(["Information"]));
+                        })
+                        .catch(showBulkError);
                     }
                     handleClose();
                   }}

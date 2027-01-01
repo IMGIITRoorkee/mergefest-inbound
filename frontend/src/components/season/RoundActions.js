@@ -1,5 +1,6 @@
-import { useRejectCandidatesMutation } from "../../services/api";
+import { api, useRejectCandidatesMutation } from "../../services/api";
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import {
   Box,
   Button,
@@ -85,6 +86,7 @@ export function RoundActions({
   onRefresh,
   onError,
 }) {
+  const dispatch = useDispatch();
   const [rejectCandidates] = useRejectCandidatesMutation();
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState(null);
@@ -100,6 +102,7 @@ export function RoundActions({
     try {
       if (action === "move") {
         await moveRound(next.id, season, eligible, next.name);
+        dispatch(api.util.invalidateTags(["Information"]));
       } else if (action === "Remove from round") {
         await Promise.all(
           selected.map((row) =>

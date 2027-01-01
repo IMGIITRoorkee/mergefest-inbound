@@ -28,7 +28,7 @@ async function backendQuery({ url, method = "get", data, params }) {
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "User", "Question", "Answer"],
+  tagTypes: ["Season", "User", "Question", "Answer", "Information"],
   endpoints: (build) => ({
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
@@ -53,6 +53,45 @@ export const api = createApi({
     getUsers: build.query({
       query: () => ({ url: "users/" }),
       providesTags: ["User"],
+    }),
+    getInformation: build.query({
+      query: (seasonId) => ({ url: "info/", params: { season: seasonId } }),
+      providesTags: ["Information"],
+    }),
+    updateInformation: build.mutation({
+      query: ({ id, is_conveyed }) => ({
+        url: `info/${id}/`,
+        method: "patch",
+        data: { is_conveyed },
+      }),
+      async onQueryStarted(
+        { seasonId, id, is_conveyed },
+        { dispatch, queryFulfilled },
+      ) {
+        try {
+          await queryFulfilled;
+        } catch {
+          return;
+        }
+        // Overlapping saves can lose an invalidation during a list refetch.
+        dispatch(
+          api.util.updateQueryData("getInformation", seasonId, (rows) => {
+            const row = rows.find((item) => item.id === id);
+            if (row) row.is_conveyed = is_conveyed;
+          }),
+        );
+      },
+    }),
+    sendInformationEmail: build.mutation({
+      query: (id) => ({ url: `info/${id}/email/`, method: "post" }),
+    }),
+    updateRoundCandidateTime: build.mutation({
+      query: ({ id, time_start }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: { time_start },
+      }),
+      invalidatesTags: ["Information"],
     }),
     getRounds: build.query({
       query: (season) => ({ url: "rounds/", params: { season } }),
@@ -135,6 +174,10 @@ export const {
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
   useGetUsersQuery,
+  useGetInformationQuery,
+  useUpdateInformationMutation,
+  useSendInformationEmailMutation,
+  useUpdateRoundCandidateTimeMutation,
   useGetRoundsQuery,
   useGetAssignedQuestionsQuery,
   useSaveRubricMutation,

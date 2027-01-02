@@ -12,7 +12,6 @@ import roundModalReducer from "./features/roundModalSlice";
 import sectionReducer from "./features/sectionSlice";
 import assessmentModalReducer from "./features/assessmentModalSlice";
 import roundMovePopOverReducer from "./features/roundMovePopOverSlice";
-import seasonCandidateListReducer from "./features/seasonCandidateListSlice";
 import candidateSelectionReducer from "./features/candidateSelectionSlice";
 import questionPaperModalReducer from "./features/questionPaperModalSlice";
 import candidateMarksReducer from "./features/candidateMarksSlice";
@@ -46,7 +45,6 @@ export default configureStore({
     section: sectionReducer,
     assessmentModal: assessmentModalReducer,
     roundMovePopOver: roundMovePopOverReducer,
-    seasonCandidateList: seasonCandidateListReducer,
     candidateSelection: candidateSelectionReducer,
     questionPaperModal: questionPaperModalReducer,
     candidateMarks: candidateMarksReducer,

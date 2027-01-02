@@ -25,11 +25,108 @@ async function backendQuery({ url, method = "get", data, params }) {
   }
 }
 
+// Wait for every write before invalidating, including when only some succeed.
+function candidateBatch(method, data) {
+  return {
+    async queryFn(ids, _api, _options, baseQuery) {
+      const results = await Promise.all(
+        ids.map((id) => baseQuery({ url: `candidates/${id}/`, method, data })),
+      );
+      return results.find((result) => result.error) || { data: null };
+    },
+    invalidatesTags: (_result, _error, ids) => [
+      ...ids.map((id) => ({ type: "Candidate", id })),
+      { type: "Candidate", id: "LIST" },
+    ],
+  };
+}
+
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
-  tagTypes: ["Season", "User", "Question", "Answer", "Information"],
+  tagTypes: [
+    "Season",
+    "User",
+    "Question",
+    "Answer",
+    "Information",
+    "Candidate",
+    "RoundCandidate",
+    "SectionalMark",
+  ],
   endpoints: (build) => ({
+    getCandidate: build.query({
+      query: (id) => ({ url: `candidates/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Candidate", id }],
+    }),
+    getRoundCandidates: build.query({
+      query: ({ round, student } = {}) => ({
+        url: "round_candidates/",
+        params: {
+          ...(round != null ? { round } : {}),
+          ...(student != null ? { student } : {}),
+        },
+      }),
+      providesTags: ["RoundCandidate"],
+    }),
+    getSectionalMarks: build.query({
+      query: ({ round, student }) => ({
+        url: "sectional_marks/",
+        params: { section__round: round, student },
+      }),
+      providesTags: ["SectionalMark"],
+    }),
+    getSeasonCandidates: build.query({
+      query: (season) => ({ url: "candidates/", params: { season } }),
+      providesTags: (candidates = []) => [
+        { type: "Candidate", id: "LIST" },
+        ...candidates.map(({ id }) => ({ type: "Candidate", id })),
+      ],
+    }),
+    updateCandidate: build.mutation({
+      query: ({ id, seasonId, ...changes }) => ({
+        url: `candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      async onQueryStarted(
+        { seasonId, id, ...changes },
+        { dispatch, queryFulfilled },
+      ) {
+        let saved;
+        try {
+          saved = (await queryFulfilled).data;
+        } catch {
+          return;
+        }
+        // Overlapping saves can lose an invalidation during a list refetch.
+        dispatch(
+          api.util.updateQueryData("getSeasonCandidates", seasonId, (rows) => {
+            const row = rows.find((item) => item.id === id);
+            if (!row) return;
+            for (const key of Object.keys(changes)) {
+              row[key] =
+                saved && Object.prototype.hasOwnProperty.call(saved, key)
+                  ? saved[key]
+                  : changes[key];
+            }
+          }),
+        );
+      },
+    }),
+    deleteCandidates: build.mutation(candidateBatch("delete")),
+    rejectCandidates: build.mutation(
+      candidateBatch("patch", { is_exterminated: true }),
+    ),
+    uploadCandidates: build.mutation({
+      query: (data) => ({
+        url: "candidates/upload_data_through_file/",
+        method: "post",
+        data,
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [{ type: "Candidate", id: "LIST" }],
+    }),
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
       providesTags: ["Season"],
@@ -169,6 +266,14 @@ export function putAnswer(question, saved) {
 }
 
 export const {
+  useGetCandidateQuery,
+  useGetRoundCandidatesQuery,
+  useGetSectionalMarksQuery,
+  useGetSeasonCandidatesQuery,
+  useUpdateCandidateMutation,
+  useDeleteCandidatesMutation,
+  useRejectCandidatesMutation,
+  useUploadCandidatesMutation,
   useGetSeasonsQuery,
   useAddSeasonMutation,
   useUpdateSeasonMutation,

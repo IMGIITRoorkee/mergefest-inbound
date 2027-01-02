@@ -7,17 +7,29 @@ import BackendClient from "../../BackendClient";
 import csvUploadPopOver, {
   setAnchorEl,
 } from "../../features/csvUploadPopOverSlice";
+import { api } from "../../services/api";
 import CSVUploadPopOver from "./CSVUploadPopOver";
 
 vi.mock("../../BackendClient", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
+  default: { request: vi.fn() },
 }));
 
-function openBox() {
-  const store = configureStore({
-    reducer: { csvUploadPopOver, theme: () => ({ theme: "Light" }) },
-    middleware: (defaults) => defaults({ serializableCheck: false }),
+let store;
+
+async function openBox() {
+  window.history.replaceState({}, "", "/season?sid=1");
+  store = configureStore({
+    reducer: {
+      csvUploadPopOver,
+      theme: () => ({ theme: "Light" }),
+      [api.reducerPath]: api.reducer,
+    },
+    middleware: (defaults) =>
+      defaults({ serializableCheck: false }).concat(api.middleware),
   });
+  BackendClient.request.mockResolvedValueOnce({ data: [] });
+  await store.dispatch(api.endpoints.getSeasonCandidates.initiate("1"));
+  BackendClient.request.mockClear();
   store.dispatch(setAnchorEl(document.body));
   render(
     <Provider store={store}>
@@ -34,24 +46,42 @@ async function upload() {
   await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 }
 
+function listRefetches() {
+  return BackendClient.request.mock.calls.filter(
+    ([config]) =>
+      (config.method ?? "get") === "get" && config.url === "candidates/",
+  );
+}
+
 beforeEach(() => {
-  BackendClient.get.mockReset().mockResolvedValue({ data: [] });
-  BackendClient.post.mockReset();
+  BackendClient.request.mockReset();
+});
+
+afterEach(() => {
+  if (store) {
+    store.dispatch(api.util.resetApiState());
+    store = undefined;
+  }
 });
 
 test("a refused file shows each value to fix, and can be chosen again", async () => {
-  BackendClient.post.mockRejectedValueOnce({
+  await openBox();
+  BackendClient.request.mockRejectedValueOnce({
     response: {
       data: {
         detail: "2 values need fixing. Nothing was uploaded.",
         errors: [
-          { row: 3, column: "year", value: "two", message: "Must be a whole number." },
+          {
+            row: 3,
+            column: "year",
+            value: "two",
+            message: "Must be a whole number.",
+          },
           { row: 5, column: "name", value: "", message: "Can't be empty." },
         ],
       },
     },
   });
-  openBox();
   await upload();
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -64,19 +94,21 @@ test("a refused file shows each value to fix, and can be chosen again", async ()
     "Row 5, name: Can't be empty.",
   ]);
   expect(screen.getByLabelText("Candidates CSV").files).toHaveLength(0);
-  expect(BackendClient.get).not.toHaveBeenCalled();
+  expect(listRefetches()).toHaveLength(0);
 
-  BackendClient.post.mockResolvedValueOnce({});
+  BackendClient.request
+    .mockResolvedValueOnce({ data: {} })
+    .mockResolvedValueOnce({ data: [] });
   await upload();
   await waitFor(() =>
     expect(screen.queryByLabelText("Candidates CSV")).not.toBeInTheDocument(),
   );
-  expect(BackendClient.get).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(listRefetches()).toHaveLength(1));
 });
 
 test("a failure without a message still says something", async () => {
-  BackendClient.post.mockRejectedValueOnce(new Error("Network Error"));
-  openBox();
+  await openBox();
+  BackendClient.request.mockRejectedValueOnce(new Error("Network Error"));
   await upload();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not upload the file. Try again.",

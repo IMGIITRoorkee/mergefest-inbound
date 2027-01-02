@@ -1,3 +1,4 @@
+import { api, useRejectCandidatesMutation } from "../../services/api";
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import {
@@ -15,7 +16,6 @@ import { SelectionBar } from "../../design/components";
 import { type } from "../../design/tokens";
 import BackendClient from "../../BackendClient";
 import moveRound from "../../requests/MoveRound";
-import { api } from "../../services/api";
 
 // Rows have a code instead of an id while names are hidden.
 export const rowId = (row) => row.candidate_code ?? row.id;
@@ -87,6 +87,7 @@ export function RoundActions({
   onError,
 }) {
   const dispatch = useDispatch();
+  const [rejectCandidates] = useRejectCandidatesMutation();
   const [busy, setBusy] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const [confirm, setConfirm] = useState("");
@@ -102,25 +103,21 @@ export function RoundActions({
       if (action === "move") {
         await moveRound(next.id, season, eligible, next.name);
         dispatch(api.util.invalidateTags(["Information"]));
-      } else {
+      } else if (action === "Remove from round") {
         await Promise.all(
           selected.map((row) =>
-            action === "Remove from round"
-              ? BackendClient.delete("round_candidates/" + row.id + "/", {
-                  withXSRFToken: true,
-                })
-              : BackendClient.patch(
-                  "candidates/" + row.student_id + "/",
-                  { is_exterminated: true },
-                  { withXSRFToken: true },
-                ),
+            BackendClient.delete("round_candidates/" + row.id + "/", {
+              withXSRFToken: true,
+            }),
           ),
         );
+      } else {
+        await rejectCandidates(selected.map((row) => row.student_id)).unwrap();
       }
       onClear();
     } catch (e) {
       onError(
-        e.response?.data?.detail ||
+        e.data?.detail || e.response?.data?.detail ||
           "Could not complete the action. Check the refreshed round before retrying.",
       );
     } finally {

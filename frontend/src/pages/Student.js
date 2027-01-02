@@ -9,6 +9,6 @@ export default function Student() {
   const dispatch = useDispatch();
   useEffect(() => {
     CheckLogin(dispatch);
-  });
-  return <StudentContent id={id} />;
+  }, [dispatch]);
+  return <StudentContent id={Number(id)} />;
 }

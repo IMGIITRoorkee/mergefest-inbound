@@ -6,11 +6,8 @@ import { setOpen } from "../../features/roundModalSlice";
 import AddRoundModal from "./AddRoundModal";
 import { type } from "../../design/tokens";
 
-export default function RoundTabs({ rounds }) {
+export default function RoundTabs({ rounds, count }) {
   const value = useSelector((state) => Number(state.roundTab.value));
-  const count = useSelector(
-    (state) => state.seasonCandidateList.seasonCandidateListData.length,
-  );
   const year = useSelector((state) => state.user.year);
   const dispatch = useDispatch();
   const t = useTheme().palette.tokens;

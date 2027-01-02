@@ -3,8 +3,7 @@ import { Alert, Box } from "@mui/material";
 import Popover from "@mui/material/Popover";
 import { useDispatch, useSelector } from "react-redux";
 import { setAnchorEl } from "../../features/csvUploadPopOverSlice";
-import BackendClient from "../../BackendClient";
-import getSeasonCandidateList from "../../requests/getSeasonCandidateList";
+import { useUploadCandidatesMutation } from "../../services/api";
 import { useState } from "react";
 import themes from "../../theme";
 
@@ -35,6 +34,7 @@ export default function CSVUploadPopOver(props) {
   const dispatch = useDispatch();
   const anchorEl = useSelector((state) => state.csvUploadPopOver.anchorEl);
   const theme = useSelector((state) => state.theme.theme);
+  const [uploadCandidates] = useUploadCandidatesMutation();
   const [file, changeFile] = useState(null);
   const [error, setError] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -59,12 +59,9 @@ export default function CSVUploadPopOver(props) {
     setUploading(true);
     setError(null);
     try {
-      await BackendClient.post(
-        "candidates/upload_data_through_file/",
-        formData,
-      );
+      await uploadCandidates(formData).unwrap();
     } catch (err) {
-      const data = err.response?.data;
+      const data = err.data;
       setError(
         data?.detail ? data : { detail: "Could not upload the file. Try again." },
       );
@@ -75,8 +72,6 @@ export default function CSVUploadPopOver(props) {
       setUploading(false);
     }
     handleClose();
-    const request = getSeasonCandidateList();
-    request(dispatch, seasonid);
   };
   return (
     <div>

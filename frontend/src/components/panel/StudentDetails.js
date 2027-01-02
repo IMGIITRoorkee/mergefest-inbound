@@ -1,6 +1,5 @@
 import { Box, Typography, Button } from "@mui/material";
 import { useState, useEffect } from "react";
-import getStudentData from "../../requests/getStudentData";
 import themes from "../../theme";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";

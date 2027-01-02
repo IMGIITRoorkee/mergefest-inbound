@@ -1,15 +1,13 @@
 import { Box, Typography } from "@mui/material";
-import { useState, useEffect } from "react";
-import getStudentData from "../../requests/getStudentData";
+import { useGetCandidateQuery } from "../../services/api";
 import themes from "../../theme";
 import { useSelector } from "react-redux";
 
 export default function StudentDetails(props) {
-  const [studentData, changeStudentData] = useState({});
   const theme = useSelector((state) => state.theme.theme);
-  useEffect(() => {
-    getStudentData(props.id, changeStudentData);
-  }, [props.id]);
+  const { currentData: studentData = {} } = useGetCandidateQuery(props.id, {
+    refetchOnMountOrArgChange: true,
+  });
   return (
     <Box
       sx={{

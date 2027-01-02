@@ -1,24 +1,23 @@
 import { Box, Typography } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
-import { useEffect, useState } from "react";
-import BackendClient from "../../BackendClient";
+import {
+  useGetRoundCandidatesQuery,
+  useGetSectionalMarksQuery,
+} from "../../services/api";
 import themes from "../../theme";
 import { useSelector } from "react-redux";
 
 export default function StudentRounds(props) {
   const theme = useSelector((state) => state.theme.theme);
-  const [studentRounds, changeStudentRounds] = useState([]);
-  const [studentSections, changeStudentSections] = useState([]);
-  const getStudentRounds = async (id) => {
-    await BackendClient.get("round_candidates/?student=" + id).then((res) => {
-      changeStudentRounds(res.data);
-    });
-  };
-  const getStudentSections = async (id) => {
-    await BackendClient.get(`sectional_marks/?student=${id}`).then((res) => {
-      changeStudentSections(res.data);
-    });
-  };
+  const { currentData: studentRounds = [] } = useGetRoundCandidatesQuery(
+    { student: props.id },
+    { refetchOnMountOrArgChange: true },
+  );
+  const { currentData: studentSections = [] } = useGetSectionalMarksQuery(
+    { student: props.id },
+    { refetchOnMountOrArgChange: true },
+  );
+
   function getSectionsByRound(id) {
     var newArray = studentSections.filter(function (item) {
       return item.section.round === id;
@@ -49,10 +48,6 @@ export default function StudentRounds(props) {
     rows.push(row);
     return rows;
   }
-  useEffect(() => {
-    getStudentRounds(props.id);
-    getStudentSections(props.id);
-  }, [props.id]);
 
   return (
     <Box

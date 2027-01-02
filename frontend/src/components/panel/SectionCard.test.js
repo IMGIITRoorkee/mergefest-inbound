@@ -126,3 +126,49 @@ test("SectionCard shows an error alert when saving fails", async () => {
   fireEvent.click(screen.getByRole("button", { name: /evaluate/i }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Invalid marks");
 });
+
+test("SectionCard shows a colleague's update after saving marks", async () => {
+  const store = makeStore();
+  BackendClient.request.mockResolvedValueOnce({
+    data: { id: 5, marks: 15, comment: "Initial" },
+  });
+
+  const { rerender } = render(
+    <Provider store={store}>
+      <ThemeProvider theme={buildTheme("Light")}>
+        <SectionCard
+          sectionData={{
+            id: 5,
+            marks: 10,
+            comment: "Initial",
+            section: { name: "DSA" },
+          }}
+        />
+      </ThemeProvider>
+    </Provider>,
+  );
+
+  const marksInput = screen.getByLabelText("marks");
+  fireEvent.change(marksInput, { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: /evaluate/i }));
+
+  await waitFor(() => expect(BackendClient.request).toHaveBeenCalledTimes(1));
+
+  rerender(
+    <Provider store={store}>
+      <ThemeProvider theme={buildTheme("Light")}>
+        <SectionCard
+          sectionData={{
+            id: 5,
+            marks: 20,
+            comment: "Colleague update",
+            section: { name: "DSA" },
+          }}
+        />
+      </ThemeProvider>
+    </Provider>,
+  );
+
+  expect(marksInput).toHaveValue("20");
+  expect(screen.getByLabelText("Comment")).toHaveValue("Colleague update");
+});

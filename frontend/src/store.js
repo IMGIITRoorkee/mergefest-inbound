@@ -4,7 +4,6 @@ import seasonModalReducer from "./features/seasonModalSlice";
 import drawerReducer from "./features/drawerSlice";
 import userReducer from "./features/userSlice";
 import roundReducer from "./features/roundSlice";
-import informationReducer from "./features/informationSlice";
 import roundTabReducer from "./features/roundTabSlice";
 import candidateListReducer from "./features/candidateListSlice";
 import panelListReducer from "./features/panelListSlice";
@@ -13,7 +12,6 @@ import roundModalReducer from "./features/roundModalSlice";
 import sectionReducer from "./features/sectionSlice";
 import assessmentModalReducer from "./features/assessmentModalSlice";
 import roundMovePopOverReducer from "./features/roundMovePopOverSlice";
-import seasonCandidateListReducer from "./features/seasonCandidateListSlice";
 import candidateSelectionReducer from "./features/candidateSelectionSlice";
 import questionPaperModalReducer from "./features/questionPaperModalSlice";
 import candidateMarksReducer from "./features/candidateMarksSlice";
@@ -39,7 +37,6 @@ export default configureStore({
     drawer: drawerReducer,
     user: userReducer,
     round: roundReducer,
-    information: informationReducer,
     roundTab: roundTabReducer,
     candidateList: candidateListReducer,
     panelList: panelListReducer,
@@ -48,7 +45,6 @@ export default configureStore({
     section: sectionReducer,
     assessmentModal: assessmentModalReducer,
     roundMovePopOver: roundMovePopOverReducer,
-    seasonCandidateList: seasonCandidateListReducer,
     candidateSelection: candidateSelectionReducer,
     questionPaperModal: questionPaperModalReducer,
     candidateMarks: candidateMarksReducer,

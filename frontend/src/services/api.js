@@ -25,6 +25,22 @@ async function backendQuery({ url, method = "get", data, params }) {
   }
 }
 
+// Wait for every write before invalidating, including when only some succeed.
+function candidateBatch(method, data) {
+  return {
+    async queryFn(ids, _api, _options, baseQuery) {
+      const results = await Promise.all(
+        ids.map((id) => baseQuery({ url: `candidates/${id}/`, method, data })),
+      );
+      return results.find((result) => result.error) || { data: null };
+    },
+    invalidatesTags: (_result, _error, ids) => [
+      ...ids.map((id) => ({ type: "Candidate", id })),
+      { type: "Candidate", id: "LIST" },
+    ],
+  };
+}
+
 export const api = createApi({
   reducerPath: "api",
   baseQuery: backendQuery,
@@ -33,6 +49,7 @@ export const api = createApi({
     "User",
     "Question",
     "Answer",
+    "Information",
     "Panel",
     "Round",
     "RoundCandidate",
@@ -41,6 +58,78 @@ export const api = createApi({
     "PanelChat",
   ],
   endpoints: (build) => ({
+    getCandidate: build.query({
+      query: (id) => ({ url: `candidates/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Candidate", id }],
+    }),
+    getRoundCandidates: build.query({
+      query: ({ round, student } = {}) => ({
+        url: "round_candidates/",
+        params: {
+          ...(round != null ? { round } : {}),
+          ...(student != null ? { student } : {}),
+        },
+      }),
+      providesTags: ["RoundCandidate"],
+    }),
+    getSectionalMarks: build.query({
+      query: ({ round, student }) => ({
+        url: "sectional_marks/",
+        params: { section__round: round, student },
+      }),
+      providesTags: ["SectionalMark"],
+    }),
+    getSeasonCandidates: build.query({
+      query: (season) => ({ url: "candidates/", params: { season } }),
+      providesTags: (candidates = []) => [
+        { type: "Candidate", id: "LIST" },
+        ...candidates.map(({ id }) => ({ type: "Candidate", id })),
+      ],
+    }),
+    updateCandidate: build.mutation({
+      query: ({ id, seasonId, ...changes }) => ({
+        url: `candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      async onQueryStarted(
+        { seasonId, id, ...changes },
+        { dispatch, queryFulfilled },
+      ) {
+        let saved;
+        try {
+          saved = (await queryFulfilled).data;
+        } catch {
+          return;
+        }
+        // Overlapping saves can lose an invalidation during a list refetch.
+        dispatch(
+          api.util.updateQueryData("getSeasonCandidates", seasonId, (rows) => {
+            const row = rows.find((item) => item.id === id);
+            if (!row) return;
+            for (const key of Object.keys(changes)) {
+              row[key] =
+                saved && Object.prototype.hasOwnProperty.call(saved, key)
+                  ? saved[key]
+                  : changes[key];
+            }
+          }),
+        );
+      },
+    }),
+    deleteCandidates: build.mutation(candidateBatch("delete")),
+    rejectCandidates: build.mutation(
+      candidateBatch("patch", { is_exterminated: true }),
+    ),
+    uploadCandidates: build.mutation({
+      query: (data) => ({
+        url: "candidates/upload_data_through_file/",
+        method: "post",
+        data,
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [{ type: "Candidate", id: "LIST" }],
+    }),
     getSeasons: build.query({
       query: () => ({ url: "seasons/" }),
       providesTags: ["Season"],
@@ -64,6 +153,45 @@ export const api = createApi({
     getUsers: build.query({
       query: () => ({ url: "users/" }),
       providesTags: ["User"],
+    }),
+    getInformation: build.query({
+      query: (seasonId) => ({ url: "info/", params: { season: seasonId } }),
+      providesTags: ["Information"],
+    }),
+    updateInformation: build.mutation({
+      query: ({ id, is_conveyed }) => ({
+        url: `info/${id}/`,
+        method: "patch",
+        data: { is_conveyed },
+      }),
+      async onQueryStarted(
+        { seasonId, id, is_conveyed },
+        { dispatch, queryFulfilled },
+      ) {
+        try {
+          await queryFulfilled;
+        } catch {
+          return;
+        }
+        // Overlapping saves can lose an invalidation during a list refetch.
+        dispatch(
+          api.util.updateQueryData("getInformation", seasonId, (rows) => {
+            const row = rows.find((item) => item.id === id);
+            if (row) row.is_conveyed = is_conveyed;
+          }),
+        );
+      },
+    }),
+    sendInformationEmail: build.mutation({
+      query: (id) => ({ url: `info/${id}/email/`, method: "post" }),
+    }),
+    updateRoundCandidateTime: build.mutation({
+      query: ({ id, time_start }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: { time_start },
+      }),
+      invalidatesTags: ["Information"],
     }),
     getRounds: build.query({
       query: (season) => ({ url: "rounds/", params: { season } }),
@@ -124,27 +252,6 @@ export const api = createApi({
     getRound: build.query({
       query: (id) => ({ url: `rounds/${id}/` }),
       providesTags: (result, error, id) => [{ type: "Round", id }],
-    }),
-    getRoundCandidates: build.query({
-      query: ({ round, student } = {}) => ({
-        url: "round_candidates/",
-        params: {
-          ...(round != null ? { round } : {}),
-          ...(student != null ? { student } : {}),
-        },
-      }),
-      providesTags: ["RoundCandidate"],
-    }),
-    getCandidate: build.query({
-      query: (id) => ({ url: `candidates/${id}/` }),
-      providesTags: (result, error, id) => [{ type: "Candidate", id }],
-    }),
-    getSectionalMarks: build.query({
-      query: ({ round, student }) => ({
-        url: "sectional_marks/",
-        params: { section__round: round, student },
-      }),
-      providesTags: ["SectionalMark"],
     }),
     getPanelChats: build.query({
       query: (panelId) => ({ url: "chats/", params: { panel: panelId } }),
@@ -210,11 +317,23 @@ export function putAnswer(question, saved) {
 }
 
 export const {
+  useGetCandidateQuery,
+  useGetRoundCandidatesQuery,
+  useGetSectionalMarksQuery,
+  useGetSeasonCandidatesQuery,
+  useUpdateCandidateMutation,
+  useDeleteCandidatesMutation,
+  useRejectCandidatesMutation,
+  useUploadCandidatesMutation,
   useGetSeasonsQuery,
   useAddSeasonMutation,
   useUpdateSeasonMutation,
   useDeleteSeasonMutation,
   useGetUsersQuery,
+  useGetInformationQuery,
+  useUpdateInformationMutation,
+  useSendInformationEmailMutation,
+  useUpdateRoundCandidateTimeMutation,
   useGetRoundsQuery,
   useGetAssignedQuestionsQuery,
   useSaveRubricMutation,
@@ -222,10 +341,7 @@ export const {
   useSaveAnswerMutation,
   useGetPanelQuery,
   useGetRoundQuery,
-  useGetRoundCandidatesQuery,
   useLazyGetRoundCandidatesQuery,
-  useGetCandidateQuery,
-  useGetSectionalMarksQuery,
   useGetPanelChatsQuery,
   useUpdatePanelMutation,
   useEndInterviewMutation,

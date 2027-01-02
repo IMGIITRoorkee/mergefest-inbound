@@ -19,6 +19,7 @@ export default function SectionCard(props) {
     control,
     handleSubmit,
     setValue,
+    getValues,
     reset,
     formState: { errors, dirtyFields },
   } = useForm();
@@ -37,7 +38,13 @@ export default function SectionCard(props) {
     setError("");
     try {
       await updateSectionalMark({ id: props.sectionData.id, ...data }).unwrap();
-      reset(data, { keepDirtyValues: true });
+      const current = getValues();
+      reset(data);
+      for (const name of ["marks", "comment"]) {
+        if (current[name] !== data[name]) {
+          setValue(name, current[name], { shouldDirty: true });
+        }
+      }
     } catch (err) {
       setError(
         err?.data?.detail || "Could not save the marks. Please try again.",

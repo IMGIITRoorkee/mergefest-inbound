@@ -8,22 +8,24 @@ import {
   GridToolbarFilterButton,
   GridToolbarExport,
   GridToolbarDensitySelector,
+  useGridApiRef,
 } from "@mui/x-data-grid";
 import { useDispatch, useSelector } from "react-redux";
-import { Button, Typography, Box, Checkbox } from "@mui/material";
+import { Alert, Button, Typography, Box, Checkbox } from "@mui/material";
 import RoundMovePopover from "./RoundMovePopOver";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import { setSelectionModel } from "../../features/candidateSelectionSlice";
 import { setAnchorEl } from "../../features/roundMovePopOverSlice";
-import getRoundCandidateList from "../../requests/getRoundCandidate";
-import updateCandidateData from "../../requests/updateCandidateData";
+import {
+  useDeleteCandidatesMutation,
+  useUpdateCandidateMutation,
+} from "../../services/api";
 import CSVUploadPopOver from "./CSVUploadPopOver";
 import { setAnchorEl as setAnchor } from "../../features/csvUploadPopOverSlice";
-import BackendClient from "../../BackendClient";
 import { useState } from "react";
 import ConfirmDelete from "../ConfirmDelete";
-import { commitCellEdits, firstPage, selectedRows } from "../grid";
+import { firstPage, selectedRows } from "../grid";
 
 const FIXED_COLUMNS = [
   {
@@ -107,13 +109,15 @@ function CustomToolbar() {
   );
 }
 
-export default function CandidateListTable() {
+export default function CandidateListTable({ seasonId, candidates }) {
+  const apiRef = useGridApiRef();
   const [columns, setColumns] = useState(FIXED_COLUMNS);
-  const roundId = useSelector((state) => state.roundTab.value);
+  const [updateCandidate] = useUpdateCandidateMutation();
+  const [deleteCandidates] = useDeleteCandidatesMutation();
+  const [error, setError] = useState("");
   const year = useSelector((state) => state.user.year);
   React.useEffect(() => {
     if (year > 2) {
-      console.log("called");
       let columns1 = [
         ...FIXED_COLUMNS,
         {
@@ -132,7 +136,6 @@ export default function CandidateListTable() {
           headerClassName: "super-app-theme--header",
         },
       ];
-      console.log(columns1);
       setColumns(columns1);
     }
   }, [year]);
@@ -141,26 +144,6 @@ export default function CandidateListTable() {
     (state) => state.candidateSelection.selectionModel,
   );
   const dispatch = useDispatch();
-  const candidateListData = useSelector(
-    (state) => state.seasonCandidateList.seasonCandidateListData,
-  );
-  const rows2 = [
-    candidateListData.map((data, id) => {
-      return {
-        id: data.id,
-        name: data.name,
-        mobile_no: data.mobile_no,
-        email: data.email,
-        branch: data.branch,
-        CG: data.CG,
-        enrollment_number: data.enrollment_number,
-        candidate_from: data.candidate_from,
-        is_exterminated: data.is_exterminated,
-        student_id: data.id,
-      };
-    }),
-  ];
-
   const handleClick = (event) => {
     dispatch(setAnchorEl(event.currentTarget));
   };
@@ -180,16 +163,38 @@ export default function CandidateListTable() {
   const studentdeleteFEl = React.useRef();
   const [deleteStudentPopOverAnchorEl, setDeletePopOverAnchorEl] =
     useState(false);
-  const deleteStudent = () => {
-    for (var x in selectionModel) {
-      BackendClient.delete("candidates/" + selectionModel[x].id + "/").then(
-        () => {
-          const listRequest = getRoundCandidateList();
-          listRequest(dispatch, roundId);
-        },
-      );
+  const deleteStudent = async () => {
+    setDeletePopOverAnchorEl(false);
+    setError("");
+    try {
+      await deleteCandidates(selectionModel.map(({ id }) => id)).unwrap();
+    } catch {
+      setError("Could not delete all selected candidates.");
     }
   };
+
+  async function saveCandidate(newRow, oldRow) {
+    const field = Object.keys(newRow).find(
+      (key) => newRow[key] !== oldRow[key],
+    );
+    if (!field) return oldRow;
+    setError("");
+    try {
+      const saved = await updateCandidate({
+        seasonId,
+        id: newRow.id,
+        [field]: newRow[field],
+      }).unwrap();
+      const current = apiRef.current?.getRow(newRow.id) ?? oldRow;
+      return { ...current, [field]: saved[field] };
+    } catch {
+      setError(
+        "Could not save the edit. The previous value has been restored.",
+      );
+      return apiRef.current?.getRow(newRow.id) ?? oldRow;
+    }
+  }
+
   const handleDeletePopOverClose = () => {
     setDeletePopOverAnchorEl(false);
   };
@@ -235,8 +240,14 @@ export default function CandidateListTable() {
 
   return (
     <div style={{ height: "86vh", width: "100%" }}>
+      {error && (
+        <Alert severity="error" onClose={() => setError("")}>
+          {error}
+        </Alert>
+      )}
       <DataGrid
-        rows={candidateListData}
+        apiRef={apiRef}
+        rows={candidates}
         columns={columns}
         initialState={firstPage(10)}
         pageSizeOptions={[10]}
@@ -253,14 +264,16 @@ export default function CandidateListTable() {
           },
         }}
         onRowSelectionModelChange={(selection) => {
-          dispatch(setSelectionModel(selectedRows(selection, rows2[0])));
+          const selected = selectedRows(selection, candidates);
+          dispatch(
+            setSelectionModel(
+              selected.map((row) => ({ ...row, student_id: row.id })),
+            ),
+          );
         }}
         checkboxSelection
         disableRowSelectionOnClick
-        processRowUpdate={commitCellEdits((params) => {
-          var data = { [params.field]: params.value };
-          updateCandidateData(params.id, data);
-        })}
+        processRowUpdate={saveCandidate}
         showToolbar
       ></DataGrid>
     </div>

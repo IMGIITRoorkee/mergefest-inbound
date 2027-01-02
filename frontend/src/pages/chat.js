@@ -1,6 +1,5 @@
 import React, { useEffect } from "react";
 import CheckLogin from "../CheckLogin.js";
-import Drawer from "../components/Template";
 import { useDispatch } from "react-redux";
 import ChatContent from "../components/chat/ChatContent.js";
 
@@ -10,5 +9,5 @@ export default function Chat() {
     CheckLogin(dispatch);
   }, [dispatch]);
 
-  return <Drawer fill content={<ChatContent />} />;
+  return <ChatContent />;
 }

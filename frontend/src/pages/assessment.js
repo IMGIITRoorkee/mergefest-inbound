@@ -1,4 +1,3 @@
-import Drawer from "../components/Template";
 import AssessmentContent from "../components/assessment/AssessmentContent";
 import { useEffect } from "react";
 import CheckLogin from "../CheckLogin";
@@ -9,5 +8,5 @@ export default function Assessment() {
   useEffect(() => {
     CheckLogin(dispatch);
   }, [dispatch]);
-  return <Drawer content={<AssessmentContent />} />;
+  return <AssessmentContent />;
 }

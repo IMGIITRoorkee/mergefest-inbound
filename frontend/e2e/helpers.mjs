@@ -9,6 +9,10 @@ export const USERS = {
   secondYear: { username: "25119005", name: "Rohan Verma" },
 };
 
+// The seed names its seasons after the current year, in UTC.
+export const YEAR = new Date().getUTCFullYear();
+export const SEASON = `Developer recruitment ${YEAR}`;
+
 // Log in through the dev login, as the "Log in" button does when DEV_LOGIN is on.
 export async function signIn(page, user) {
   await page.goto(`${API}dev_login/?username=${user.username}`);

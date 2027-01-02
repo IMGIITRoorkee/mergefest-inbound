@@ -5,28 +5,22 @@ import {
   Typography,
   FormControl,
 } from "@mui/material";
-import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
-import BackendClient from "../../BackendClient";
-import getChats from "../../requests/getChats";
 import themes from "../../theme";
 import useSocket from "../../hooks/useSocket";
-import { channels, readChat } from "../../hooks/socketEvents";
+import { channels } from "../../hooks/socketEvents";
+import { api, useGetPanelChatsQuery } from "../../services/api";
 
 export default function ChatPopOver(props) {
   const theme = useSelector((state) => state.theme.theme);
   const user = useSelector((state) => state.user.username);
-  const [chats, setChats] = useState([]);
   const dispatch = useDispatch();
-  useEffect(() => {
-    BackendClient.get("/chats/?panel=" + props.panel).then((res) => {
-      setChats(res.data);
-    });
-  }, []);
-  const send = useSocket(channels.chat(props.panel), (data) => {
-    const chat = readChat(data);
-    if (chat) setChats((chats) => [chat, ...chats]);
+  const { data: chats = [] } = useGetPanelChatsQuery(props.panel, {
+    skip: !props.panel,
+  });
+  const send = useSocket(channels.chat(props.panel), () => {
+    dispatch(api.util.invalidateTags([{ type: "PanelChat", id: props.panel }]));
   });
   const handleClose = () => {
     props.setAnchorEl(null);

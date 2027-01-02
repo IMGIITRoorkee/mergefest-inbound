@@ -1,13 +1,15 @@
 import { Box, Typography, Button } from "@mui/material";
-import { useState, useEffect } from "react";
 import themes from "../../theme";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import { useGetCandidateQuery } from "../../services/api";
 
 export default function StudentDetails(props) {
-  const studentData = useSelector((state) => state.panelModal.studentData);
   const theme = useSelector((state) => state.theme.theme);
   const student = useSelector((state) => state.panelModal.student);
+  const { data: studentData = {} } = useGetCandidateQuery(student, {
+    skip: !student,
+  });
   const navigate = useNavigate();
   return (
     <Box

@@ -7,13 +7,14 @@ import moveRound from "../../requests/MoveRound";
 import BackendClient from "../../BackendClient";
 import { api } from "../../services/api";
 import roundCandidateError from "../../requests/roundCandidateError";
+import { useGetRoundsQuery } from "../../services/api";
 
 export default function RoundMovePopover(props) {
   const dispatch = useDispatch();
   const student_id = useSelector((state) => state.panelModal.student);
   const panel_id = useSelector((state) => state.panelModal.panel);
   const anchorEl = useSelector((state) => state.roundMovePopOver.anchorEl);
-  const roundData = useSelector((state) => state.roundTab.roundData);
+  const storeRoundData = useSelector((state) => state.roundTab.roundData);
   const selectedRows = useSelector(
     (state) => state.candidateSelection.selectionModel,
   );
@@ -25,7 +26,12 @@ export default function RoundMovePopover(props) {
   const handleClose = () => {
     dispatch(setAnchorEl(null));
   };
-  const seasonid = useSelector((state) => state.season.value);
+  const storeSeasonId = useSelector((state) => state.season.value);
+  const seasonid = props.seasonId || storeSeasonId;
+  const { data: apiRounds = [] } = useGetRoundsQuery(seasonid, {
+    skip: !props.fromPanel || !seasonid,
+  });
+  const roundData = props.fromPanel ? apiRounds : storeRoundData;
   const open = Boolean(anchorEl);
   const id = open ? "simple" : undefined;
   return (

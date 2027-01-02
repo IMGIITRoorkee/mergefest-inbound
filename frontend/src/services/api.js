@@ -50,9 +50,12 @@ export const api = createApi({
     "Question",
     "Answer",
     "Information",
-    "Candidate",
+    "Panel",
+    "Round",
     "RoundCandidate",
+    "Candidate",
     "SectionalMark",
+    "PanelChat",
   ],
   endpoints: (build) => ({
     getCandidate: build.query({
@@ -192,6 +195,7 @@ export const api = createApi({
     }),
     getRounds: build.query({
       query: (season) => ({ url: "rounds/", params: { season } }),
+      providesTags: ["Round"],
     }),
     getAssignedQuestions: build.query({
       query: ({ season, username }) => ({
@@ -239,6 +243,53 @@ export const api = createApi({
         }
         if (saved) dispatch(putAnswer(question, saved));
       },
+    }),
+    // Panel room endpoints
+    getPanel: build.query({
+      query: (id) => ({ url: `panels/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Panel", id }],
+    }),
+    getRound: build.query({
+      query: (id) => ({ url: `rounds/${id}/` }),
+      providesTags: (result, error, id) => [{ type: "Round", id }],
+    }),
+    getPanelChats: build.query({
+      query: (panelId) => ({ url: "chats/", params: { panel: panelId } }),
+      providesTags: (result, error, panelId) => [{ type: "PanelChat", id: panelId }],
+    }),
+    updatePanel: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `panels/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: "Panel", id }],
+    }),
+    endInterview: build.mutation({
+      query: (id) => ({
+        url: `panels/${id}/end_interview/`,
+        method: "post",
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Panel", id },
+        "RoundCandidate",
+      ],
+    }),
+    updateRoundCandidate: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `round_candidates/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["RoundCandidate"],
+    }),
+    updateSectionalMark: build.mutation({
+      query: ({ id, ...changes }) => ({
+        url: `sectional_marks/${id}/`,
+        method: "patch",
+        data: changes,
+      }),
+      invalidatesTags: ["SectionalMark", "RoundCandidate"],
     }),
   }),
 });
@@ -288,4 +339,12 @@ export const {
   useSaveRubricMutation,
   useGetAnswersQuery,
   useSaveAnswerMutation,
+  useGetPanelQuery,
+  useGetRoundQuery,
+  useLazyGetRoundCandidatesQuery,
+  useGetPanelChatsQuery,
+  useUpdatePanelMutation,
+  useEndInterviewMutation,
+  useUpdateRoundCandidateMutation,
+  useUpdateSectionalMarkMutation,
 } = api;

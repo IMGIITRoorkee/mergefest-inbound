@@ -4,34 +4,24 @@ import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import themes from "../../theme";
 import { reset, resetTimer } from "../../features/panelModalSlice";
-import BackendClient from "../../BackendClient";
+import { useEndInterviewMutation } from "../../services/api";
+
 export default function Timer(props) {
   const theme = useSelector((state) => state.theme.theme);
   const dispatch = useDispatch();
-  const [ending, setEnding] = useState(false);
+  const [endInterview, { isLoading: ending }] = useEndInterviewMutation();
   const [error, setError] = useState("");
 
   async function endRound() {
     if (ending) return;
-    setEnding(true);
     setError("");
     try {
-      const response = await BackendClient.post(
-        `panels/${props.id}/end_interview/`,
-        undefined,
-        { withXSRFToken: true },
-      );
-      if (response.status !== 200) {
-        setError("Could not end the interview. Please try again.");
-        return;
-      }
+      await endInterview(props.id).unwrap();
       dispatch(reset());
       dispatch(resetTimer());
       props.setModalOpen(true);
     } catch (err) {
-      setError(err.response?.data?.detail || "Could not end the interview. Please try again.");
-    } finally {
-      setEnding(false);
+      setError(err?.data?.detail || "Could not end the interview. Please try again.");
     }
   }
 
